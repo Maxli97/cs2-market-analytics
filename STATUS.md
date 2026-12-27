@@ -15,6 +15,13 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+- Reviewed [V1 hosting costs](docs/AWS_COST_ESTIMATE.md) on 2026-12-27. The
+  illustrative 8 GiB host running continuously exceeds the $50 monthly review
+  threshold. Deployment is paused. The proposed daily operating windows keep
+  collection hourly. Continuous dashboard hosting with less frequent processing
+  is another candidate. Capacity, retention and backfill costs remain untested.
+  No AWS resources, budget notifications or account settings were changed.
+
 - All **52 offline tests passed**: python -m unittest discover -s test -v.
   python -m compileall -q src test and git diff --check also completed.
   Coverage includes transport/gzip, duplicate JSON keys, counts/types, UTC time
@@ -89,7 +96,9 @@ remain local and must not be uploaded to GitHub.
   Collection success alone cannot make an old source quote fresh.
 - No hourly scheduler, sustained reliability/rate-limit benchmark, Lambda memory
   benchmark or historical API backfill has been verified.
-- Choose hosting, retention, budget, notifications and LLM providers separately.
+- Compare local replay and storage measurements with the hosting estimates.
+  Confirm availability, retention, backfill scope and model usage before
+  deployment. Keep the monthly review threshold at $50 before credits.
   Do not incur paid costs or deploy AWS without approval.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). V2/V3 have not started.
