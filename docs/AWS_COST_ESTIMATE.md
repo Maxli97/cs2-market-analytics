@@ -50,6 +50,15 @@ cost of retention or extra disk before extending. Never discard raw or
 curated history automatically. The first run also incurs a partial setup
 day, including a short rollback. Actual charges may be delayed.
 
+The [adopted retention policy](DATA_MODEL.md#retention-and-reconstruction)
+would hold about 46.90 GiB for the three tables at day 62 with exactly
+30 days of hourly rows, 62 daily cohorts and one latest cohort. Allow extra
+space for the boundary day, pinned latest rows, exceptions and maintenance.
+The policy is not yet enforced. A [standard PostgreSQL vacuum](https://www.postgresql.org/docs/16/routine-vacuuming.html)
+generally makes space reusable within a table. The [EBS bill](https://aws.amazon.com/ebs/pricing/)
+still depends on allocated storage. Retention helps avoid a larger volume.
+Daily rows and the S3 archive continue to grow.
+
 The 62-day projection uses two 31-day months at the same rate. At $100
 of available, eligible credits this leaves about $8.28 beyond the reserve.
 Revisit storage and snapshot growth, initial backfill and remaining credit
@@ -280,10 +289,8 @@ actual Billing credit ledger before budgeting against an award.
 1. Replay a day of batches locally. Measure peak memory, processing time,
    PostgreSQL table and index sizes, temporary space, backup growth and
    query latency while loading. Test catching up after a missed window.
-2. Estimate retention from those measurements. Keep immutable Bronze as the
-   replay source. Consider short-lived staging and a bounded database history
-   window with daily aggregates. Retention and the effect on older queries
-   need a decision before removing any data.
+2. Test the 30-day window, long-term daily summaries and recovery of an
+   older hour from immutable Bronze before removing any data.
 3. Price the historical endpoint workload independently once its response
    grain, volume and retry behavior are known. Include this in the first
    month's review along with a 31-day schedule, taxes and a margin for usage

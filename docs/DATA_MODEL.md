@@ -36,7 +36,7 @@ verification and catalog results belong in the ingestion report and STATUS.md.
   deduplication key is `(batch_id, item_id, market_id)`, not a price or source
   timestamp. Repeated observations of an unchanged quote remain useful evidence
   of collection coverage. The additional history volume is a deliberate cost;
-  measure it before choosing retention or partitioning.
+  measure it before implementing retention or partitioning.
 - `ask` is the primary comparison measure. Keep bid separately; Steam median,
   Skinport mean/median and CSFloat base price are distinct metrics and never
   substitutes for a missing ask. An observed ask is not an executed sale price.
@@ -251,6 +251,47 @@ hourly observations, same-timestamp source corrections, out-of-order loads,
 latest missing quotes, removed catalog items, expired freshness, UTC day
 boundaries, partial days, gaps, mixed currencies, and transactional recovery.
 These are acceptance requirements, not a claim that database tests have run.
+
+## Retention and reconstruction
+
+Adopted on 2026-12-27. The 30-day policy is documented, with implementation
+and a recovery trial still pending. The pilot currently keeps all loaded rows.
+
+| Data | Retention | Purpose |
+|---|---|---|
+| `core.fact_price_history` | Rolling 30 days of hourly observations, with the exceptions below | Detailed trends and investigation |
+| `marts.agg_price_daily` | Long term by item, market and UTC date | Coverage, valid USD ask sum and mean, minimum, maximum, first and last valid ask, and timing |
+| `core.dim_item`, `core.dim_market`, `core.price_latest` | Keep identities and latest state | Search, variants, provenance and current observations |
+| `ops.ingestion_batch` | Keep the ledger, digests, receipt times, S3 locations and check results | Audit, deduplication and recovery |
+| S3 Bronze | Keep compressed snapshots and manifests long term, without automatic expiration | Restore older hourly evidence or recompute a day |
+| Temporary staging | Release after each processing attempt | Bound peak disk usage |
+
+Use the observation receipt time in UTC, never the upstream quote time,
+to determine age. At daily maintenance consider only complete UTC days whose
+end is at or before the run time minus 30 days. Preserve the boundary day.
+Keep unknown-time records, unresolved corrections and rows referenced by
+`core.price_latest` even if older. The current foreign key points to history.
+Do not cascade a removal into the latest table.
+
+Before implementing a cleanup job, prove that each affected day has valid
+manifests and recoverable raw bytes. Reconcile published observations against
+the ledger and daily valid, missing and invalid counts. Investigate missing
+hours and failed dbt tests. Fail closed on incomplete evidence. Protect the
+same write boundary as ordinary publication and test a dry run on a copy.
+
+For an older hourly investigation, reconstruct into isolated staging. The
+normal ingestion ledger skips already published batches. Bypassing the ledger
+and adding samples again would double-count daily values. Rebuild an affected
+day from its complete verified inputs for a correction, then atomically replace
+that day's results after validation. Preserve the previous version for audit.
+
+Expose daily granularity and coverage for older dates. Before enforcing this
+policy, adapt the existing 31-day dashboard option to show the hourly cutoff
+and label older daily data separately. Daily means are sample-weighted observed
+USD asks. For a longer period divide the combined sum by the combined valid
+count. Never average daily means without accounting for their sample sizes.
+Daily statistics cannot reproduce the ordering of intraday prices, simultaneous
+cross-market spreads, or bid histories.
 
 ## Offline provider history validation
 

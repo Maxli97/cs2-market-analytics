@@ -116,5 +116,18 @@ dbt, Airflow and cloud deployment are not implemented by this decision.
   untested publications. Keep model inference separate from price evidence.
 - Keep local retrieval and read-only SQL available when model access fails.
   During acceptance the service required account eligibility verification.
-  Leave optional inference disabled pending resolution. Retain all historical
-  data during this trial and remeasure capacity before a second month.
+  Leave optional inference disabled pending resolution.
+
+## 2026-12-27 — Retain 30 days of hourly detail and long-term daily statistics
+
+The owner selected a rolling 30-day PostgreSQL detail window. Keep daily
+statistics by exact item variant, market and UTC date, together with the
+item and market dimensions, latest state and batch lineage. Keep compressed
+S3 Bronze snapshots and manifests for audit and historical reconstruction.
+
+The [retention rules](DATA_MODEL.md#retention-and-reconstruction) preserve
+latest references, account for late corrections and require a verified
+restore before removals. Historical hourly comparisons beyond the window
+will require reconstruction. The [capacity estimate](AWS_COST_ESTIMATE.md#first-live-capacity-check)
+must be checked against measured growth. This decision records the design.
+No deletion job, data removal, storage resize or S3 expiration was enabled.

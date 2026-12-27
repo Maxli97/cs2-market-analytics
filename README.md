@@ -176,7 +176,9 @@ installed there so the local Python environment can stay unchanged.
 The cloud collector writes `prices.json.gz` and `manifest.json` under
 `openskin/prices/YYYYMMDDTHH0000Z/`. Conditional writes, versioning and
 source and receipt times support audit and replay. The bucket is retained
-when its stack is removed. Provider history and long-term retention are pending.
+when its stack is removed. The [retention policy](docs/DATA_MODEL.md#retention-and-reconstruction)
+keeps 30 days of hourly database detail and long-term daily statistics and
+S3 evidence. The policy has not yet been activated.
 
 ### PostgreSQL Staging and Curated Models
 

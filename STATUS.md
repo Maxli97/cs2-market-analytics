@@ -150,6 +150,10 @@ remain local and must not be uploaded to GitHub.
 
 ## Open issues and next task
 
+- Adopted [30-day hourly retention](docs/DATA_MODEL.md#retention-and-reconstruction)
+  with long-term daily metrics and compressed S3 evidence. Documentation only.
+  No cleanup, expiration or resizing is active. Reconcile the dashboard's
+  31-day option, pinned latest rows and correction recovery before enforcement.
 - Check the 19:00 stop, overnight S3 continuity and the 07:00 restart.
   Verify all pending hours are published once and the next dbt run passes.
   Measure disk growth after 24 distinct batches. Check actual charges and

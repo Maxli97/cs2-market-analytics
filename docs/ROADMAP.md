@@ -25,6 +25,8 @@ This roadmap does not authorize AWS deployment.
 - [x] Private document retrieval with separate SQL evidence.
 - [ ] Python/dbt data quality gates, market-specific freshness, CloudWatch and SNS.
 - [ ] Verify freshness thresholds before enabling current-price rankings.
+- [ ] Verify restoration, latest-row protection and a 30-day hourly window
+  while retaining long-term UTC daily statistics and S3 Bronze.
 - [ ] AI Agent tool calling and RAG over schema/metric docs; price answers from SQL.
 - [ ] Integration tests, failure/replay checks, deployment review and approval.
 
