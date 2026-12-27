@@ -119,17 +119,16 @@ The project does not support automated trading.
 | Query Interface | Parameterized, read-only SQL tools |
 | Dashboard | Streamlit, Plotly |
 | AI Interface | LLM tool calling + RAG for documentation |
-| Local Environment | Docker for PostgreSQL and Airflow |
+| Pilot environment | Private Ubuntu EC2, PostgreSQL 16, Python virtual environments |
 | Monitoring | CloudWatch, SNS, Airflow/dbt, PostgreSQL statistics |
 | Cost Monitoring | AWS Budgets |
 | Version Control | Git |
 
 Services listed above represent the target architecture.
 Local discovery, Bronze collection and catalog tools use the Python standard library.
-PostgreSQL/dbt/Airflow and cloud ingestion remain planned. Glue, Athena,
-Redshift and Parquet are no longer baseline delivery requirements in the revised
-proposal. Managed PostgreSQL/Airflow hosting and the LLM/retrieval stack remain
-to be selected after evaluating operational needs and costs.
+The pilot separates always-on ingestion from PostgreSQL, dbt, Airflow and
+Streamlit on one daytime host. It uses local documentation retrieval and
+optional Nova 2 Lite explanations. Check [status](STATUS.md) for live results.
 
 ## Target System Architecture
 
@@ -161,27 +160,29 @@ Hourly collection remains independent of Airflow ETL and controlled historical
 backfill runs. Airflow manages downstream task dependencies, retries, dbt checks
 and publication; a delayed backfill must not block current-price collection.
 Both historical API backfill and replay of saved S3 batches must support checkpoints
-and idempotent reprocessing. Exact ETL schedules remain to be configured.
+and idempotent reprocessing. The hourly DAG reconciles saved S3 manifests.
+The historical provider endpoint still needs a separate contract.
 
 PostgreSQL serves both dashboard and AI queries. RAG retrieves the data dictionary
 and metric definitions; numerical price answers must come from SQL results.
-Start with local Docker for PostgreSQL/Airflow; evaluate managed AWS hosting
-separately. No AWS deployment is authorized by this design update.
+The first approved integration environment is EC2. Host dependencies are
+installed there so the local Python environment can stay unchanged.
 
 ## Data Architecture
 
 ### Bronze Raw Storage
 
-S3 stores immutable raw JSON snapshots, historical backfill responses and collection
-metadata. Retain source timestamps, UTC observation times and batch/S3 lineage so
-data can be audited and replayed. S3 key layout and retention remain to be designed.
+The cloud collector writes `prices.json.gz` and `manifest.json` under
+`openskin/prices/YYYYMMDDTHH0000Z/`. Conditional writes, versioning and
+source and receipt times support audit and replay. The bucket is retained
+when its stack is removed. Provider history and long-term retention are pending.
 
 ### PostgreSQL Staging and Curated Models
 
-Python validates JSON and batch-loads structured records into staging. dbt handles
-cleaning, deduplication, incremental transformations, relationships and aggregates.
-The revised proposal defines five core business tables (staging and operational
-batch/checkpoint records are separate):
+Python validates JSON and streams records into temporary staging. PostgreSQL
+updates history, latest observations and daily sample aggregates atomically.
+dbt builds serving views and runs quality checks. A separate operational ledger
+links the five business tables to source batches.
 
 | Table | Planned grain and purpose |
 |---|---|
@@ -213,13 +214,12 @@ before authoritative SQL publication.
 
 ## Update Frequency
 
-- Market price collection: Every hour
-- Item metadata synchronization: Periodic
-- Current-price ETL: Airflow-controlled after raw batch availability (V1)
-- Historical backfill: Separate controlled Airflow runs with checkpoints (V1)
-- Daily aggregation: dbt/Airflow models (V1; execution schedule to be configured)
-- Advanced analytics: Daily or as needed
-- Model training: Periodic (V3)
+- The collector runs hourly throughout the trial.
+- The catalog CLI supports manual full snapshots.
+- Airflow reconciles saved batches hourly while the host is running.
+- An on-demand DAG handles bounded replay of saved hours.
+- Each published live batch updates UTC daily samples.
+- Provider history, V2 analytics and V3 model training remain pending.
 
 Collection frequency does not guarantee that all
 upstream marketplaces refresh at the same frequency.
@@ -237,8 +237,9 @@ python -m src.openskin_catalog --delay 2
 The collector commits one gzip snapshot and manifest per UTC request-start hour
 under `data/raw/openskin/bronze/prices/`. A repeated invocation verifies the
 existing batch and skips the network. Incomplete/invalid or conflicting batches
-are never substituted for a valid batch. This CLI is manually invoked; an hourly
-scheduler and S3 integration are not implemented.
+are never substituted for a valid batch. This local CLI is manually invoked.
+The [independent hourly Lambda](src/aws_collect.py) conditionally writes
+`openskin/prices/<UTC hour>/` in S3 and preserves a pause marker on HTTP 429.
 
 Catalog downloads use serial requests with a default two-second delay between
 responses and the next request (configurable, never below one second). Each run
@@ -291,20 +292,20 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the component breakdown and sequencin
 
 ## Monitoring
 
-Planned monitoring includes:
-- CloudWatch ingestion metrics: API success, record counts, raw object creation
-  and last successful collection; SNS email if no collection succeeds for 90 minutes.
-- Python/dbt quality checks: nulls, duplicates, valid prices, keys and completeness;
-  isolate invalid data or block publication on failed checks.
-- Airflow DAG/task duration, retries, failures and S3 replay/backfill recovery.
-- Market-specific source freshness, `price_latest` freshness and aggregate completeness.
-- PostgreSQL size, connections, slow queries, query latency and history growth.
-- AWS Budgets email thresholds at 50%, 80% and 100% of a monthly budget still to
-  be chosen; evaluate persistent database/Airflow costs and S3 retention.
+The active collector reports successes and Lambda errors to CloudWatch.
+SNS is configured for errors and an absence of successes over 90 minutes.
+AWS Budgets monitors account-wide gross monthly cost before credits and tax.
+Actual thresholds are 50%, 80% and 100% of $50. A forecast alert is set at
+100%. Alerts do not stop spending.
+
+The host template adds schedule delivery, disk and ETL failure monitoring.
+Measure PostgreSQL growth, connections, slow queries and replay latency
+through the pilot. Market-specific source freshness still needs validation.
 
 Dashboard and AI tools must use read-only database permissions, parameterized or
 allowlisted SQL, timeouts and row limits. Check AI answers against query outputs.
-Notifications and LLM integrations are planned; no recipients or providers are configured.
+The optional documentation model receives a question and bounded excerpts.
+It does not generate SQL or supply the displayed quote evidence.
 
 ## Data Usage
 

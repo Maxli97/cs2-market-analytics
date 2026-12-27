@@ -47,11 +47,12 @@ class HostTests(unittest.TestCase):
 
     def test_schedules_only_target_stack_host(self):
         self.assertNotIn("InstanceId", self.template["Parameters"])
+        self.assertNotIn("FirstLocalDay", self.template["Parameters"])
         self.assertEqual(self.resources["InstanceId"]["Type"], "AWS::EC2::Instance")
         for name in ("StartHost", "StopHost"):
             schedule = self.resources[name]["Properties"]
-            for field in ("StartDate", "EndDate"):
-                self.assertTrue(schedule[field]["Fn::Sub"].endswith(".000Z"))
+            self.assertNotIn("StartDate", schedule)
+            self.assertEqual(schedule["EndDate"]["Fn::Sub"], "${AfterLastLocalDay}T07:00:00.000Z")
             self.assertIn("${InstanceId}", schedule["Target"]["Input"]["Fn::Sub"])
 
     def test_dashboard_unit_and_post_build_gate(self):

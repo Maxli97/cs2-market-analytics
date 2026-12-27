@@ -47,13 +47,13 @@ This roadmap does not authorize AWS deployment.
 ### Implementation sequence and unresolved choices
 
 1. Verify local collection and catalog evidence in STATUS.md; maintain metadata/field mapping.
-2. Implement the [data model contract](DATA_MODEL.md), verifying remaining provider
-   semantics and freshness thresholds before authoritative database publication.
-3. Establish local Docker PostgreSQL/Airflow, then Python loading and dbt tests.
-4. Add replay/backfill orchestration and bounded SQL tools; build the dashboard
-   and AI interface on verified query results.
-5. Choose hosting, monthly budget, retention, SNS recipients and LLM/retrieval
-   providers separately. Evaluate RDS/Airflow persistent costs before AWS approval.
+2. Verify remaining provider semantics and freshness thresholds in the
+   [data model contract](DATA_MODEL.md) before authoritative publication.
+3. Use the approved daytime host for integration checks. Keep local Python unchanged.
+4. Check overnight catch-up, duplicate replay, dbt gates and SQL results in the
+   dashboard. Keep historical provider imports separate from snapshot recovery.
+5. Measure actual charges and disk growth before extending the pilot or changing
+   host size. Estimate historical imports separately.
 
 Hourly collection must remain independent of long-running backfill/ETL.
 S3 is the Bronze replay source; staging/core/marts are PostgreSQL schemas/models.

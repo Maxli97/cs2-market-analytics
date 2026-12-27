@@ -3,7 +3,9 @@
 Render the combined CloudFormation template with `python -m infra.build_host`.
 It includes the bounded host schedules in `infra/ec2-hours.json`. Supply the
 ingestion stack's bucket and alarm topic, a reviewed Git commit, the digest
-of its GitHub tarball, and the trial dates. Review the region, instance
+of its GitHub tarball, and the first excluded local date. A new instance
+launches immediately. With schedules enabled the next local 19:00 triggers
+the first stop. Launch within the approved daytime window. Review the region, instance
 eligibility and gross cost before enabling the schedules. Use default VPC
 subnets with an internet route for package installation. The security group
 has no inbound rules. The encrypted root disk persists across stops and is

@@ -1,15 +1,18 @@
 # V1 PostgreSQL data model contract
 
-This document defines the next implementation contract for the five business
+This document defines the target contract for the five business
 tables in the revised [proposal](project%20proposal.docx). It preserves the adopted
-PostgreSQL staging/core/marts architecture. It does not contain executed DDL;
-PostgreSQL loading, dbt models and database checks remain unimplemented.
+PostgreSQL staging/core/marts architecture. See the [actual DDL](../warehouse/init.sql),
+[transactional loader](../src/load_openskin.py), [dbt project](../warehouse/dbt/)
+and [verified status](../STATUS.md) for the current subset. Staging on the host
+uses a transaction-local temporary table. The batch ledger stores `tested_at`
+only after the serving checks succeed.
 
 The local preparation step `python -m src.stage_openskin --batch <bronze_batch>`
 now writes immutable `quotes.jsonl` plus an integrity manifest under
 `data/staging/openskin/v1/<batch_id>/`. It verifies Bronze, parses decimal amounts
 exactly and emits five market rows per item, including unavailable-market states.
-Amounts are decimal strings so a future PostgreSQL loader can create `numeric`
+Amounts are decimal strings so the PostgreSQL loader can create `numeric`
 values without a binary-float round trip. Batch identity uses source URL, mode,
 collection slot and wire digest, independent of local directory placement.
 This step prepares files; it does not load PostgreSQL or compute latest/daily
@@ -257,7 +260,7 @@ per-market freshness thresholds. Finalize clock-skew tolerance, observation-age
 limits and the collection start schedule. Historical API responses need their
 own verified grain and correction contract before joining observation metrics.
 
-Local PostgreSQL availability, driver choice, schema DDL, loader transactions,
-dbt incremental implementation and Airflow publication orchestration still need
-implementation and executed integration tests. This contract authorizes no AWS
-resource or paid service.
+The pilot uses psycopg 3 and a transaction for incremental updates before
+dbt builds views and runs tests. Verify the hosted pipeline across restart,
+late arrival, failed verification and replay. Document any deviations from
+this contract before treating additional source fields as authoritative.

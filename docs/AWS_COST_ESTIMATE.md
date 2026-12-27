@@ -45,15 +45,19 @@ specified instance. The trust policy restricts access to the stack account
 and schedule group. It provisions no host, public endpoint or collector.
 Both schedules default to `DISABLED`. The combined host template embeds these
 schedules, so a separate start/stop stack is unnecessary for a new host.
+The combined template omits the start bound to allow a same-day stop.
+Scheduler rejects a start in the past by more than five minutes. Set the
+exclusive end day to the local date after the final scheduled stop.
 
 - `Etc/GMT+7` is the IANA fixed-offset zone for UTC−07:00. The requested
   local times map to 14:00 UTC for start and 02:00 UTC the next day for stop.
   [Scheduler has minute precision](https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html).
   Boot, service checks and catch-up take additional time. Display the last
   published time until new batches pass validation.
-- For an approved trial, supply `InstanceId`, `FirstLocalDay` (inclusive)
+- For an existing host only, supply `InstanceId`, `FirstLocalDay` (inclusive)
   and `AfterLastLocalDay` (exclusive). Use dates 31 days apart for the first
-  run. Both bounds fall at local midnight. Check the final 19:00 stop falls
+  run. Both bounds fall at local midnight. Use a future first midnight.
+  Check the final 19:00 stop falls
   inside the interval before enabling both schedules with `ScheduleState`.
 - Confirm independent hourly collection and its no-success alert first.
   At startup process unpublished Bronze slots including earlier gaps. For a

@@ -21,6 +21,11 @@ def host():
     doc["Description"] = "CS2 private analytics, verified release, 07:00 to 19:00 UTC-07."
     p, r = doc["Parameters"], doc["Resources"]
     del p["InstanceId"]
+    # A new host launches immediately. Its first stop must be active even
+    # when deployment happens after local midnight or after the 07:00 start.
+    del p["FirstLocalDay"]
+    for key in ("StartHost", "StopHost"):
+        del r[key]["Properties"]["StartDate"]
     p.update({
         "BronzeBucket": {"Type": "String", "AllowedPattern": "cs2-v1-[a-z0-9-]+-bronze-[a-z0-9]+"},
         "Release": {"Type": "String", "AllowedPattern": "[0-9a-f]{40}"},

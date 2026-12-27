@@ -5,14 +5,20 @@ Last verified: 2026-12-27 (UTC).
 ## Current phase
 
 V1 — The AWS pilot is in progress. The budget and hourly ingest stacks reached
-CREATE_COMPLETE. The first scheduled cloud batch passed. The analytics host
-release is prepared for deployment and needs live verification.
+CREATE_COMPLETE. The first scheduled cloud batch passed. The analytics
+stack needs a retry after a Scheduler date validation failure.
 
 The eight handoff files were absent in the actual clean workspace at
 fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuilding
 them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
+
+- EC2 launched the original `t4g.large` and verified the release archive.
+  Scheduler rejected a first midnight more than five minutes in the past.
+  CloudFormation initiated rollback of the analytics stack. The revised
+  combined template enables the next cron occurrence without a past bound,
+  retaining the exclusive end date. Collection runs in a separate stack.
 
 - Initial deployment in us-east-1. CloudFormation created the account-wide
   $50 monthly budget before credits and tax. Actual thresholds are 50%, 80%
@@ -127,8 +133,9 @@ remain local and must not be uploaded to GitHub.
   shutdown and failure notifications. Provider history is outside S3 replay.
 - Test database size with indexes, bounded staging, backup growth, live query
   load, failure recovery and hourly catch-up. Price initial backfill and
-  measure model usage. Use $50 before credits as the monthly review point.
-  A modest overrun is acceptable for planning. The V1 pilot is authorized.
+  measure model usage. The $50 gross budget sends alerts. Obtain confirmation
+  before adopting a configuration above the original $37.86–40.86 estimate
+  for 31 days. The V1 pilot is authorized.
   Keep local dependencies unchanged. Install project dependencies only on AWS.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). V2/V3 have not started.
