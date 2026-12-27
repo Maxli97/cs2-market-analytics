@@ -15,12 +15,17 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-- Reviewed [V1 hosting costs](docs/AWS_COST_ESTIMATE.md) on 2026-12-27. The
-  illustrative 8 GiB host running continuously exceeds the $50 monthly review
-  threshold. Deployment is paused. The proposed daily operating windows keep
-  collection hourly. Continuous dashboard hosting with less frequent processing
-  is another candidate. Capacity, retention and backfill costs remain untested.
+- Reviewed [V1 hosting costs](docs/AWS_COST_ESTIMATE.md) on 2026-12-27.
+  Target 31 days of continuous operation and assess 62 days with additional
+  credits. A single 8 GB Lightsail host with independent hourly ingestion
+  projects to $47–50 per 31 days for low traffic, before tax and initial
+  backfill. A $55 scenario includes a $5 reserve. The equivalent always-on
+  EC2 candidate is more expensive. Capacity and recovery remain unverified.
   No AWS resources, budget notifications or account settings were changed.
+- Locally transformed the same verified snapshot 24 times in temporary
+  directories. All output digests matched. Processing 5,640,480 rows took
+  125.63 seconds across the calls. This only benchmarks local staging.
+  Intermediate JSONL would reach 267.18 GB if retained for 62 days.
 
 - All **52 offline tests passed**: python -m unittest discover -s test -v.
   python -m compileall -q src test and git diff --check also completed.
@@ -96,9 +101,10 @@ remain local and must not be uploaded to GitHub.
   Collection success alone cannot make an old source quote fresh.
 - No hourly scheduler, sustained reliability/rate-limit benchmark, Lambda memory
   benchmark or historical API backfill has been verified.
-- Compare local replay and storage measurements with the hosting estimates.
-  Confirm availability, retention, backfill scope and model usage before
-  deployment. Keep the monthly review threshold at $50 before credits.
+- Test database size with indexes, bounded staging, backup growth, live query
+  load, failure recovery and hourly catch-up. Price initial backfill and
+  measure model usage. Use $50 before credits as the monthly review point.
+  A modest overrun is acceptable for planning. Deployment remains paused.
   Do not incur paid costs or deploy AWS without approval.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). V2/V3 have not started.

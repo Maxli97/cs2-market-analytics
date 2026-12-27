@@ -1,9 +1,47 @@
 # V1 hosting costs on AWS
 
 Estimate dated 2026-12-27 for US East (N. Virginia). All figures are USD,
-before promotional credits and tax. The project has a $50 monthly review
-threshold. Deployment is paused. These options have not been provisioned,
-benchmarked or adopted.
+before promotional credits and tax. The goal is continuous operation for
+31 days, with a 62-day scenario if sufficient credits are awarded. Keep
+$50 as a monthly cost review point. A modest overrun is acceptable in
+planning. No higher spending limit has been authorized. Deployment is paused.
+None of the AWS configurations has been provisioned, benchmarked or adopted.
+
+## Continuous operation near $50
+
+The first candidate to test for a continuously available private demo is
+one [Lightsail Linux general purpose instance](https://aws.amazon.com/lightsail/pricing/)
+with 2 vCPUs, 8 GB of memory, 160 GB SSD, public IPv4 and 5 TB transfer.
+Run PostgreSQL, Airflow, Python/dbt, Streamlit, the SQL tools and document
+retrieval on this host. Keep EventBridge, Lambda and S3 collection independent
+and hourly. Use metered inference and low traffic as detailed below.
+
+The regional AWS price list entry `USE1-BundleUsage:8GB` is $0.05913 per
+hour, about $44 for 744 hours with a $44 monthly bundle maximum. The
+bundle already covers the host disk and IP. Add $3–6 per 31 days for the
+other services, including an assumed 20–40 GB of Lightsail snapshots
+at $0.05 per GB-month in place of EBS snapshots. For a sensitivity check,
+reserve another $5 per 31 days above the rounded high estimate.
+
+| Duration | Estimated recurring cost | With the extra reserve | Illustrative credits | Margin after reserve |
+|---|---:|---:|---:|---:|
+| 31 days | $47–50 | $55 | $100 | $45 |
+| 62 days | $94–100 | $110 | $120 | $10 |
+| 62 days | $94–100 | $110 | $200 | $90 |
+
+These margins assume all modeled charges qualify and the credits remain
+valid, available and unused by other workloads. Costs can exceed the
+reserve. Subtract testing, activity charges and any historical imports
+separately. Confirm account plan access through the
+end of the run. The [Free account plan](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html)
+can end before a credit expires. A paid plan can incur out-of-pocket costs.
+
+[Lightsail billing continues while stopped](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-frequently-asked-questions-faq-billing-and-account-management.html).
+Daily shutdowns do not reduce the bundle bill. Plan a separate, authorized
+teardown after verifying data recovery. Test access to S3 and Bedrock with
+short-lived, least-privilege credentials before choosing this host. Verify
+the account can launch the bundle. Service credit eligibility alone does
+not establish access to every bundle.
 
 ## What changed since the first proposal
 
@@ -36,7 +74,33 @@ transaction logs and temporary space need separate measurements. The 100 GB
 volume below is a sizing assumption. Loading all staging files onto it and
 retaining them for a month would already exceed it.
 
-## Operating options
+At the same hourly volume, 31 days produce 174,854,880 observations,
+5.83 GB of raw gzip and 133.59 GB of intermediate JSONL. At 62 days the
+figures reach 349,709,760 observations, 11.66 GB and 267.18 GB respectively.
+Keeping every JSONL file on the 160 GB host would leave little space in the
+first month and exhaust the disk in the second. Plan bounded staging with
+verified replay from immutable Bronze. Preserve existing local evidence.
+If 100 GB (decimal) is available for history plus its indexes after allowing
+for the system, other tables, WAL and working space, the average cost per
+observation must stay below 572 bytes for 31 days and 286 bytes for 62 days.
+Use measured database growth with a safety margin to decide capacity.
+
+### Local repeatability check
+
+On 2026-12-27, a single Windows Python process ran `stage_batch` on the
+same verified snapshot 24 times with a fresh temporary output directory per
+run. Each pass verified the source, wrote and verified 235,020 rows and
+produced the same output digest. The 5,640,480 rows processed took 125.63
+seconds summed over the calls, with a median of 5.18 seconds and a range of
+5.08–5.60 seconds. The process peak working set observed during the run was
+about 455 MiB. Temporary test output was discarded after each pass.
+
+This tests repeatable local transformation for a day's equivalent input
+volume. The source was one snapshot, so the run gives no evidence of
+24 distinct observations, sustained API availability, database performance,
+concurrent queries or the capacity of any AWS host.
+
+## EC2 options for comparison
 
 All options keep the hourly EventBridge Scheduler, Lambda and S3 collection
 independent of the analytical host. The first three run PostgreSQL, Airflow,
@@ -59,7 +123,7 @@ For example, 730 hours of compute alone cost $49.06. A fixed public IP
 retained during stops would cost extra. An automatically assigned address
 can change after restart.
 
-The two-hour option is the first candidate for a personal demo. Outside
+The two-hour option suits a scheduled personal demo. Outside
 its operating window the dashboard, query tools, alerts that depend on
 database processing and AI queries are unavailable. Collection monitoring
 must run independently. Startup must process all uncommitted S3 batches in
@@ -140,8 +204,14 @@ These are possible exercises only. No credit activity was initiated.
    variance. The estimates above are illustrative run rates.
 4. For a future deployment, track cost before credits. Plan alerts at
    $25, $40 and $50 plus a forecast alert. Budget data can lag. Use bounded
-   run times, stop schedules and model quotas to control actual usage.
+   jobs, model quotas and EC2 stop schedules where applicable.
    No alerts or schedules were created as part of this review.
+5. Validate the complete stack over a sustained trial. Check that each
+   hourly batch completes before the next arrives, measure resource growth
+   and query latency, simulate downtime, replay missed batches exactly once
+   and restore a backup. Verify the independent 90-minute no-collection alert.
+   Confirm projected disk and backup usage for both horizons, including
+   peak temporary space. A single host has no automatic failover.
 
 ## Price references
 
