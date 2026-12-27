@@ -66,3 +66,32 @@ does not change its code or claim any new infrastructure has been implemented.
 No AWS resources, databases, DAGs, dbt models or AI integrations were created in
 this documentation alignment task. The user's revised proposal is retained byte
 for byte and included with its related documentation in the synchronization commit.
+
+## 2026-12-27 — Local Bronze and observation model contract
+
+- Use the standard-library HTTPS client for new local collectors, with verified
+  TLS, bounded gzip decoding, duplicate-key detection and no automatic retries.
+  Sandbox networking failed with Windows 10013; approved execution outside the
+  sandbox succeeded. Keep the original curl discovery utility for reproduction.
+- Publish local gzip batches atomically and immutably. The request-start UTC
+  hour is the live idempotency slot; response receipt is `observed_at`. Preserve
+  exact source timestamps and wire/stored digests. Replay with unknown original
+  collection time must keep that time NULL, not substitute replay time.
+- Preserve catalog flags and exact names. Reconciliation records differences
+  with name heuristics; it does not overwrite source metadata or discard variants.
+- Adopt the [five-table model contract](DATA_MODEL.md): observation history at
+  `(batch_id, item_id, market_id)`, ask as primary comparison measure, separate
+  bid and native currency amounts without inferred FX. Preserve unavailable
+  market states and NULL/zero/negative distinctions.
+- Select latest by trusted observation time, retaining unavailable/latest-null
+  states; never silently forward-fill a historical positive quote as current.
+  Source freshness and collection freshness remain separate serving checks.
+- Daily metrics are UTC hourly observation sample means with explicit coverage,
+  not time-weighted or transaction means. Unknown-time replays do not contribute
+  to latest or observation-day aggregates. Late observations require recomputing
+  affected days; equal source timestamps do not erase later source corrections.
+
+These are local implementation/modeling choices, not verified provider refresh
+guarantees. Ask/bid semantics, historical endpoint grains and freshness thresholds
+still require evidence before authoritative database publication. PostgreSQL,
+dbt, Airflow and cloud deployment are not implemented by this decision.

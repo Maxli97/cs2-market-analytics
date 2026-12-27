@@ -1,87 +1,95 @@
 # Project Status
 
-Last verified: 2026-10-31 (America/Los_Angeles).
+Last verified: 2026-12-27 (UTC).
 
 ## Current phase
 
-V1 — Data Ingestion & Basic Query. Local OpenSkin discovery completed;
-production ingestion is not implemented. No AWS resources created or deployed.
+V1 — Local ingestion and staging preparation. Bronze collection, complete catalog
+pagination, offline replay and JSONL staging are implemented and verified.
+PostgreSQL, dbt, Airflow, cloud scheduling/storage, dashboard and AI serving are
+not implemented. No AWS resources were created or deployed.
 
-The revised proposal now targets PostgreSQL, Python/dbt, Airflow and read-only
-SQL tools with Streamlit + AI Agent/RAG in V1. These components are planned;
-the architecture change does not represent additional implemented functionality.
+The eight handoff files were absent in the actual clean workspace at
+fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuilding
+them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-- Rechecked the live item count on 2026-10-31 at 19:24 PDT
-  (2026-11-01 02:24 UTC). /health, /v1/items?limit=1&page=1 and
-  /v1/prices/all each returned HTTP 200. Health items, catalog total, bulk count
-  and actual unique bulk names all equal 38,043, unchanged from 2026-10-28.
-  Count equality assertions passed; health status was up. Raw responses and
-  count_report.json are saved locally under
-  data/raw/openskin/20261101T022436Z_count_recheck/ (Git ignored).
-- Reviewed the revised proposal's text, tables and both architecture/data-model
-  diagrams on 2026-10-30, and compared its text with the committed prior version.
-  Aligned README.md, AGENTS.md, docs/ROADMAP.md and docs/DECISIONS.md. V1/V2/V3
-  estimates now total 84/36/38 hours (158 overall). Source proposal preserved.
-- Reran all six existing offline unit tests on 2026-10-30; all passed. No new live
-  API, database, dbt, Airflow, AI or AWS validation was performed for this update.
-- Configured AGENTS.md to commit and push completed tasks to origin/main after
-  relevant checks, under the user's standing authorization. Confirmed the local
-  main branch and origin URL for Maxli97/cs2-market-analytics.
-- Unified progress tracking in root STATUS.md after the user removed the redundant
-  docs entry point; updated AGENTS.md and the documentation decision accordingly.
-- Read AGENTS.md and README.md; inspected the initially empty src/ and test/.
-- Added src/validate_openskin.py (Python standard library + Windows curl).
-- Executed 16 public API requests at approximately 20:39 PDT on 2026-10-28
-  (2026-10-29 03:39 UTC). The v1 host returned expected statuses;
-  the alternate OpenAPI host health endpoint returned 503/degraded.
-- Bulk contained 38,043 unique names, matching its count and the catalog total.
-- Measured marketplace coverage, actual fields/types/nulls, name-based variants,
-  response sizes, timings and source timestamp ranges.
-- Bulk response: 6,916,678 gzip bytes / 62,982,495 decoded JSON bytes.
-- Six offline tests passed: python -m unittest discover -s test -v.
-- Independently reprofiled the saved bulk and verified all 16 HTTP results,
-  catalog/bulk counts and four batch sample names offline.
+- All **52 offline tests passed**: python -m unittest discover -s test -v.
+  python -m compileall -q src test and git diff --check also completed.
+  Coverage includes transport/gzip, duplicate JSON keys, counts/types, UTC time
+  provenance, idempotency, integrity, atomic failures, catalogs and exact amounts.
+- Native Python HTTPS received HTTP 200 from OpenSkin health outside the sandbox.
+  Sandboxed execution reproduced Windows error 10013. No dependencies installed
+  and no TLS verification disabled.
+- Final live Bronze: HTTP 200; **47,004** names; **7,834,470** gzip bytes.
+  Source envelope: 2026-12-27T21:19:33.13558477Z; completed receipt:
+  2026-12-27T21:25:25.491305+00:00. Stored/wire SHA-256:
+  8ca9b34be47a1c057331dd43ca2e177138bd6acefb48c43ffb7b5a8843e357d9.
+  Immediate repeat verified integrity and skipped without another API request.
+- Full catalog: **95 pages**, limit 500, **47,004** unique names. Collected from
+  2026-12-27T21:22:01.773331+00:00 to 2026-12-27T21:26:00.394849+00:00.
+  Serial requests with two-second delays, no retries; saved hashes, pagination
+  and flag summaries replayed successfully. Catalog/bulk name sets match exactly.
+  No source snapshot token exists to guarantee point-in-time pagination.
+- Source flags / name heuristics: StatTrak **5,096 / 5,097**;
+  Souvenir **7,732 / 7,732**. Sole StatTrak mismatch: literal source name
+  `StatTrak™ Music Kit |`, source flag false and type absent. Preserve the source
+  record and flag it for review. Historical Souvenir discrepancy causation remains
+  unproven because no complete historical catalog was saved.
+- Both historical bulk snapshots replayed successfully: **38,043** items each.
+  Repeat replay skipped. Unknown original observation times remain NULL.
+- Final live batch produced **235,020** staging JSONL rows (47,004 x 5 markets),
+  **179,557,552** bytes. Exact decimal monetary strings, missing/null/zero/negative
+  states, timestamps and lineage retained. Repeat verified and skipped. This is
+  local file preparation, not PostgreSQL loading; size requires retention planning.
+- Defined [five-table model contract](docs/DATA_MODEL.md): batch/item/market
+  observations, missing-state latest selection, corrections/late data, currencies
+  and UTC hourly-sample daily metrics.
+- Verified main and origin URL; fetched origin/main normally. Completion chat
+  reports the actual commit and push outcome; successful push is not predeclared.
 
-See [validation report](docs/OPEN_SKIN_API_VALIDATION.md) and
-[machine-readable summary](docs/openskin_validation_summary.json).
-Local raw responses: data/raw/openskin/20261029T033914Z/ (Git ignored).
+## Local evidence (Git ignored)
 
-## Open issues
+- Final schema-version-2 Bronze:
+  data/raw/openskin/bronze_verified/prices/20261227T210000Z/.
+- Initial version-1 live batch (request-start observation semantics; preserved):
+  data/raw/openskin/bronze/prices/20261227T210000Z/.
+- Full catalog and bulk_reconciliation.json:
+  data/raw/openskin/catalog/catalog_20261227T212201773331Z_458bc4a3/.
+- Historical replays: data/raw/openskin/bronze/replay/.
+- Staging:
+  data/staging/openskin/v1/87b9c4e05d0be193060b069b77e57a45084ae4f4f6e6b7e16d1bcd38c9460f0d/.
 
-- Catalog flags report StatTrak 5,087 / Souvenir 3,137; name-based bulk counts
-  are 5,088 / 3,532. Name matching is not authoritative metadata classification.
-  StatTrak Swap Tool exists; the Souvenir discrepancy remains unresolved.
-- Metadata was sampled at first and last pages, not exhaustively downloaded.
-- API health is up, but individual quotes can date back to June/July 2026.
-- Single, batch, bulk and market-specific endpoints have different JSON shapes.
-- Use the verified https://api.openskin.dev host; the OpenAPI server differs.
-- Supplementary catalog queries were not approved and were not executed.
-- Historical endpoints, sustained reliability, rate-limit boundaries, native
-  Python HTTP compatibility and runtime memory remain unverified.
-- Define history grain (price changes versus observations), canonical quote
-  field, deduplication/correction rules and daily aggregation semantics before SQL DDL.
-- PostgreSQL/Airflow hosting, ETL schedule, retention, monthly budget, SNS recipients
-  and LLM/retrieval providers are not selected or configured.
-- Proposal's 33,000+ catalog estimate and 118 million monthly theoretical rows
-  are planning assumptions. The measured 2026-10-28 catalog was 38,043 names;
-  actual valid/history growth depends on market coverage and deduplication.
+See [local ingestion report](docs/LOCAL_INGESTION.md). Raw and staging datasets
+remain local and must not be uploaded to GitHub.
 
-## Next task
+## Historical evidence
 
-Build a local Bronze collector: gzip snapshots, UTC collection metadata,
-idempotent filenames, error handling and schema/count checks. Complete metadata
-pagination and reconcile flags before authoritative variant classification.
-AWS deployment requires explicit approval.
-After the local collector, define the five-table PostgreSQL model and implement
-local Python staging loads/dbt transformations, followed by Airflow and bounded
-SQL serving. RAG should retrieve schema/metric definitions, not substitute for
-live price queries.
+- Discovery on 2026-10-28 and count recheck on 2026-10-31 found **38,043** names;
+  the original six offline tests passed. Original discovery code,
+  [API report](docs/OPEN_SKIN_API_VALIDATION.md) and
+  [JSON summary](docs/openskin_validation_summary.json) remain historical evidence.
+- Original raw responses remain in data/raw/openskin/20261029T033914Z/ and
+  data/raw/openskin/20261101T022436Z_count_recheck/.
+- The 2026-10-30 revised proposal established PostgreSQL/Python/dbt/Airflow and
+  SQL-grounded AI/RAG in V1. Estimates 84/36/38 hours are planning assumptions,
+  not recorded work. S3 Bronze/Lambda remain planned.
 
-## Remaining roadmap
+## Open issues and next task
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). V1 ingestion, S3 Bronze, PostgreSQL,
-Python/dbt, Airflow, dashboard, SQL/AI interfaces and monitoring remain pending.
-Glue/Athena/Parquet are no longer baseline delivery requirements under the revised
-proposal. V2/V3 have not started.
+- Implement SQL DDL, transactional Python staging loads and dbt checks from the
+  model contract, followed by Airflow replay/backfill and bounded SQL serving.
+- Environment checks found no psql/Docker/dbt/Airflow executable and no
+  psycopg/psycopg2/dbt/airflow Python module. Current permission allows existing
+  Python only, without installing dependencies. Database integration tests have
+  not run; the next phase needs an approved prepared local environment.
+- Verify provider ask/bid/fees, timestamp meaning, currency coverage, per-market
+  freshness and historical endpoint grain before authoritative publication.
+  Collection success alone cannot make an old source quote fresh.
+- No hourly scheduler, sustained reliability/rate-limit benchmark, Lambda memory
+  benchmark or historical API backfill has been verified.
+- Choose hosting, retention, budget, notifications and LLM providers separately.
+  Do not incur paid costs or deploy AWS without approval.
+
+See [docs/ROADMAP.md](docs/ROADMAP.md). V2/V3 have not started.

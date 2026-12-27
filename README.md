@@ -24,7 +24,9 @@ architecture, data modeling, and analytical processing.
 
 **Current Phase:** V1 — Data Ingestion & Basic Query
 
-**Status:** Local OpenSkin API validation completed on 2026-10-28; ingestion implementation pending.
+**Status:** Local Bronze collection, catalog pagination and offline replay are implemented.
+Local JSONL staging preparation is also implemented; database loading is pending.
+See STATUS.md for executed live checks and current limitations.
 
 The target design was aligned with the revised
 [project proposal](docs/project%20proposal.docx) on 2026-10-30. PostgreSQL,
@@ -87,7 +89,8 @@ including wear categories and StatTrak versions.
 Individual float values and paint patterns are outside
 the initial project scope.
 
-Local validation found 38,043 tracked names across the five markets.
+Historical 2026-10-28 validation found 38,043 tracked names across the five markets.
+The 2026-12-27 live acceptance found 47,004 names, with catalog/bulk sets matching.
 Positive ask coverage ranged from 64.82% to 86.09% in the measured snapshot;
 coverage includes older quotes and does not guarantee freshness.
 See [API validation report](docs/OPEN_SKIN_API_VALIDATION.md) for actual fields,
@@ -118,7 +121,8 @@ The project does not support automated trading.
 | Version Control | Git |
 
 Services listed above represent the target architecture.
-Only the local API validation script is implemented so far. Glue, Athena,
+Local discovery, Bronze collection and catalog tools use the Python standard library.
+PostgreSQL/dbt/Airflow and cloud ingestion remain planned. Glue, Athena,
 Redshift and Parquet are no longer baseline delivery requirements in the revised
 proposal. Managed PostgreSQL/Airflow hosting and the LLM/retrieval stack remain
 to be selected after evaluating operational needs and costs.
@@ -179,8 +183,8 @@ batch/checkpoint records are separate):
 |---|---|
 | `dim_item` | One unique item variant; unique `market_hash_name`, wear and variant metadata |
 | `dim_market` | One marketplace; unique market code and expected refresh interval |
-| `fact_price_history` | Item/market price change or valid observation, with source/observation timestamps, raw S3 key and deduplication key |
-| `price_latest` | Latest valid quote per item/market; composite key `(item_id, market_id)` |
+| `fact_price_history` | One item/market observation per immutable batch, including unavailable quotes, with source/observation timestamps and lineage |
+| `price_latest` | Latest observed state per item/market; composite key `(item_id, market_id)`, with validity and freshness |
 | `agg_price_daily` | Daily item/market metrics; composite key `(item_id, market_id, price_date)` |
 
 History references the item and market dimensions. Latest/daily models derive from
@@ -197,11 +201,11 @@ Later versions add:
 - Liquidity indicators
 - Forecasting results
 
-Before implementing SQL models, define the canonical quote type (ask/bid/median),
-change-versus-observation history semantics, timestamp-based deduplication and
-source corrections. Also define day boundaries, gap handling and daily averaging
-so a simple average of change events is not presented as a time-weighted daily price.
-Resolve these with API evidence before finalizing schema constraints.
+The [data model contract](docs/DATA_MODEL.md) defines ask as the primary measure,
+batch-based observation history, correction handling and UTC hourly sample
+aggregates. Daily sample means are not time-weighted prices. Provider semantics,
+freshness thresholds and historical endpoint behavior still need verification
+before authoritative SQL publication.
 
 ## Update Frequency
 
@@ -218,19 +222,46 @@ upstream marketplaces refresh at the same frequency.
 
 ## Getting Started
 
-Local discovery requires Python 3.11+ and Windows `curl.exe`; no third-party
-Python packages or credentials are required. Run from the project root:
+New collection tools require Python 3.11+ only; no third-party packages or
+credentials are required. Run from the project root:
 
 ```powershell
-python src/validate_openskin.py
+python -m src.collect_openskin
+python -m src.openskin_catalog --delay 2
 ```
 
-The command reads public endpoints and downloads one bulk snapshot. It stores
-raw response bodies, headers, and report.json under a new UTC timestamp directory
-in `data/raw/openskin/` (ignored by Git). Network access is required. Use
-`--base-url` or `--output` to override defaults; the output directory must be new.
-It stops on transport errors or HTTP 429 and records failures in report.json.
-It does not create or deploy AWS resources.
+The collector commits one gzip snapshot and manifest per UTC request-start hour
+under `data/raw/openskin/bronze/prices/`. A repeated invocation verifies the
+existing batch and skips the network. Incomplete/invalid or conflicting batches
+are never substituted for a valid batch. This CLI is manually invoked; an hourly
+scheduler and S3 integration are not implemented.
+
+Catalog downloads use serial requests with a default two-second delay between
+responses and the next request (configurable, never below one second). Each run
+saves all raw pages and a reconciliation manifest under `data/raw/openskin/catalog/`.
+Failures stop immediately, including HTTP 429; there are no automatic retries.
+Failed catalog evidence stays in an `.incomplete-*` directory, not a complete batch.
+The provider offers no snapshot token, so stable totals cannot prove point-in-time
+consistency across the pagination window.
+
+Both commands accept `--base-url` and `--output-root`. Raw artifacts are ignored
+by Git and remain local. No AWS resources or paid services are used. In restricted
+environments, network requests may require execution approval outside the sandbox.
+
+Replay an existing response without contacting the API:
+
+```powershell
+python -m src.collect_openskin --input data/raw/openskin/20261029T033914Z/bulk.body
+```
+
+Replay without `--observed-at` records an unknown original observation time,
+uses a content-addressed replay directory and records replay time separately.
+Supply an original timestamp only with trustworthy collection evidence.
+See [local ingestion report](docs/LOCAL_INGESTION.md) for evidence and limitations.
+
+The original discovery utility `python src/validate_openskin.py` is retained for
+historical reproduction and still uses Windows `curl.exe`; new tools use
+`http.client.HTTPSConnection` with verified TLS.
 
 ## Testing
 
@@ -238,8 +269,8 @@ It does not create or deploy AWS resources.
 python -m unittest discover -s test -v
 ```
 
-Six offline tests passed again on 2026-10-30. A separate live discovery run and offline
-raw-snapshot verification are documented in the API validation report.
+Current executed checks and counts are recorded in STATUS.md. Tests use synthetic
+responses and temporary directories; they do not depend on live API access.
 
 ## Development Roadmap
 
@@ -292,6 +323,8 @@ not guarantee future trading outcomes.
 - [docs/ROADMAP.md](docs/ROADMAP.md): V1/V2/V3 implementation roadmap
 - [docs/OPEN_SKIN_API_VALIDATION.md](docs/OPEN_SKIN_API_VALIDATION.md): Local API findings
 - [docs/DECISIONS.md](docs/DECISIONS.md): Architecture decisions
+- [docs/LOCAL_INGESTION.md](docs/LOCAL_INGESTION.md): Local collection and verification
+- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): Five-table observation and metric contract
 
 ## Future Improvements
 

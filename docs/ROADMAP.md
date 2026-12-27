@@ -7,6 +7,10 @@ This roadmap does not authorize AWS deployment.
 ## V1 — Data Ingestion & Basic Query
 
 - [x] Local OpenSkin current-price API discovery and validation.
+- [x] Local Bronze collector with gzip, UTC lineage, hourly idempotency and replay.
+- [x] Catalog pagination and source-flag reconciliation tools with offline tests.
+- [x] Full live catalog acceptance and exact bulk name-set reconciliation.
+- [x] Local exact-decimal JSONL staging preparation (database loading pending).
 - [ ] Complete API integration: metadata pagination, variant reconciliation,
   field mapping and quote freshness rules.
 - [ ] Local Bronze collector, then approved EventBridge/Lambda hourly collection
@@ -42,9 +46,9 @@ This roadmap does not authorize AWS deployment.
 
 ### Implementation sequence and unresolved choices
 
-1. Retain the next task: local raw collection and reliable metadata/field mapping.
-2. Define quote semantics, source/observation timestamps, deduplication keys,
-   late corrections and daily aggregation before final SQL schema implementation.
+1. Verify local collection and catalog evidence in STATUS.md; maintain metadata/field mapping.
+2. Implement the [data model contract](DATA_MODEL.md), verifying remaining provider
+   semantics and freshness thresholds before authoritative database publication.
 3. Establish local Docker PostgreSQL/Airflow, then Python loading and dbt tests.
 4. Add replay/backfill orchestration and bounded SQL tools; build the dashboard
    and AI interface on verified query results.
