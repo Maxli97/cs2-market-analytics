@@ -24,9 +24,10 @@ architecture, data modeling, and analytical processing.
 
 **Current Phase:** V1 — Data Ingestion & Basic Query
 
-The hourly AWS collector has published its first private S3 snapshot. The
-analytics release covers [PostgreSQL and dbt](warehouse/README.md), Airflow,
-read-only Streamlit queries and documentation retrieval. See
+The hourly AWS collector has published its first private S3 snapshot.
+[PostgreSQL and dbt](warehouse/README.md), both Airflow DAGs, read-only
+Streamlit queries and local documentation retrieval passed pilot checks.
+Bedrock inference is disabled pending provider verification. See
 [STATUS.md](STATUS.md) for verified deployments and remaining checks.
 
 The [12-hour EC2 pilot](docs/AWS_COST_ESTIMATE.md) keeps hourly collection
@@ -46,13 +47,13 @@ The target design was aligned with the revised
 - [x] Hourly automated data collection
 - [ ] Historical backfill with checkpoints, retries and idempotent recovery
 - [x] Amazon S3 Bronze raw JSON storage and offline replay tests
-- [ ] PostgreSQL staging and five core business tables with keys and indexes
-- [ ] Python JSON validation, field mapping and batch loading
-- [ ] dbt cleaning, deduplication, incremental models and daily aggregation
-- [ ] Airflow ETL/backfill DAGs, dependencies, retries and publish checks
+- [x] PostgreSQL staging and five core business tables with keys and indexes
+- [x] Python JSON validation, field mapping and batch loading
+- [x] Transactional incremental updates, daily samples and dbt serving checks
+- [x] Airflow hourly reconciliation and replay of saved S3 batches
 - [ ] Data quality, source freshness, CloudWatch logs and SNS email alerts
-- [ ] Streamlit item search, cross-market prices and historical queries
-- [ ] Shared read-only SQL tools with bounded queries
+- [x] Streamlit item search, raw market observations and historical queries
+- [x] Shared read-only SQL tools with bounded queries
 - [ ] AI Agent tool calling and RAG for schema/metric documentation
 - [ ] Local integration testing and approval-gated AWS deployment
 
@@ -211,6 +212,10 @@ batch-based observation history, correction handling and UTC hourly sample
 aggregates. Daily sample means are not time-weighted prices. Provider semantics,
 freshness thresholds and historical endpoint behavior still need verification
 before authoritative SQL publication.
+
+The [offline history validator](src/openskin_history.py) checks saved response
+shapes and keeps provider buckets separate from observed asks. The host
+backfill DAG currently handles replay of previously collected S3 hours.
 
 ## Update Frequency
 

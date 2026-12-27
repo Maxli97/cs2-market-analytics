@@ -252,6 +252,24 @@ latest missing quotes, removed catalog items, expired freshness, UTC day
 boundaries, partial days, gaps, mixed currencies, and transactional recovery.
 These are acceptance requirements, not a claim that database tests have run.
 
+## Offline provider history validation
+
+The locally saved OpenAPI 1.0.0 document describes `POST /v1/history/batch`.
+`src.openskin_history` plans deterministic batches of up to 500 exact item
+names for one market, interval and inclusive date range. A 47,004-item
+catalog needs 95 requests per market, or 475 for five markets, **per window**
+if every market supports the requested interval. This is a planning count,
+not a configured run. No network request is made by this module.
+
+Validate the response scope, item set, empty arrays, UTC bucket uniqueness
+and value types before accepting the batch. Retain the response digest with
+the logical request ID to distinguish corrections from repeated processing.
+Keep `history_price_usd` separate from live `ask`. A provider bucket has no
+verified live receipt time. Keep rolling `volume_24h` separate from
+per-bucket `volume`. Missing series cannot be replaced with invented zeros.
+The saved example passed offline validation. The live endpoint, interval
+coverage, unit semantics, historical storage and backfill costs remain open.
+
 ## Remaining evidence and configuration
 
 Before authoritative database publication, verify source ask/bid definitions,

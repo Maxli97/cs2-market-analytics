@@ -4,9 +4,11 @@ Last verified: 2026-12-27 (UTC).
 
 ## Current phase
 
-V1 — The AWS pilot is in progress. The budget and hourly ingest stacks reached
-CREATE_COMPLETE. The first scheduled cloud batch passed. The analytics
-stack needs a retry after a Scheduler date validation failure.
+V1 — The AWS pilot is in progress. The budget, hourly ingest and analytics
+stacks reached CREATE_COMPLETE in us-east-1. The first scheduled cloud batch,
+database publication, two DAG runs and private dashboard checks passed.
+Bedrock inference is blocked by account verification. The first automatic
+stop/start and overnight reconciliation still need live evidence.
 
 The eight handoff files were absent in the actual clean workspace at
 fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuilding
@@ -14,11 +16,33 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### AWS acceptance on 2026-12-27
+
+| Component | Observed result |
+|---|---|
+| Host | `cs2-v1-host`, t4g.large, encrypted 95 GiB gp3, Ubuntu 24.04, SSM online. Both schedules created, 07:00–19:00 UTC−07 through 2027-01-27. |
+| PostgreSQL 16 | 47,004 item variants and five markets. History, latest and daily tables each held 235,020 rows for the first S3 batch. One batch tested with an S3 lineage URI. |
+| ETL and dbt | Two models and eight tests passed, 10 total, no warnings or failures. First scheduled `cs2_hourly` run succeeded. |
+| Replay | Triggered `cs2_backfill` for [22:00, 23:00) UTC. It skipped the published manifest, added zero rows and passed all 10 dbt steps. Samples, valid samples and aggregate ask sum were unchanged. |
+| Serving | Dashboard SQL role was read-only with a 5 s timeout and no UPDATE on latest. PostgreSQL and Streamlit listened on loopback. Health returned ok. Streamlit AppTest passed default and StatTrak searches with eight metrics and no exceptions. |
+| Evidence | The docs button rendered SQL and local documentation evidence. 146,533 of 235,020 observations supplied source times. No source threshold is verified, so zero asks qualified for fresh-price comparison. |
+| Inference | Bedrock returned a corporate-customer verification requirement. Disabled `BEDROCK_MODEL_ID` in the live dashboard environment, restarted the service and verified the option is disabled. No support case was submitted. The original stack still has a model parameter. Keep it empty on any rebuild until access is confirmed. |
+
+The [host runbook](infra/host/README.md) describes private forwarding. SSM
+terminal access was exercised, but desktop port forwarding was not. No
+local packages were installed. The [capacity calculation](docs/AWS_COST_ESTIMATE.md)
+supports a first month at the initial rate. Two months need a storage review.
+
+### Deployment and collection evidence
+
 - EC2 launched the original `t4g.large` and verified the release archive.
   Scheduler rejected a first midnight more than five minutes in the past.
-  CloudFormation initiated rollback of the analytics stack. The revised
-  combined template enables the next cron occurrence without a past bound,
-  retaining the exclusive end date. Collection runs in a separate stack.
+  CloudFormation completed rollback of that stack. Verified the old instance
+  terminated before retrying. The revised combined template enables the next
+  cron occurrence without a past bound, retaining the exclusive end date.
+  Both start and stop schedules reached CREATE_COMPLETE with the host stack.
+  The deployed archive is pinned to `e61cb24bbd997c9de5f20493b3bce26860560612`.
+  Collection runs in a separate stack.
 
 - Initial deployment in us-east-1. CloudFormation created the account-wide
   $50 monthly budget before credits and tax. Actual thresholds are 50%, 80%
@@ -40,9 +64,9 @@ them. Existing committed code and historical raw files were retained.
 - Selected a [07:00–19:00 analytics pilot](docs/AWS_COST_ESTIMATE.md)
   at UTC−07:00, with independent ingestion scheduled 24 hours a day.
   The offline timeline check counted 744 hourly slots and 372 host hours
-  over 31 days. Expected low-traffic cost is $37.86–40.86 for 31 days
-  before tax, credits and initial backfill. The 62-day estimate includes
-  $91.72 at the high end with $5 per month reserved for variation.
+  over 31 days. With the actual 95 GiB volume, expected low-traffic cost
+  is $37.46–40.46 before tax, credits and initial historical imports.
+  The original 100 GiB estimate remains the approval baseline.
 - Added a [disabled EC2 schedule template](infra/ec2-hours.json) with an
   explicit trial interval and one existing host as its target. Checked
   resource property names and required fields against the us-east-1
@@ -56,10 +80,14 @@ them. Existing committed code and historical raw files were retained.
   125.63 seconds across the calls. This only benchmarks local staging.
   Intermediate JSONL would reach 267.18 GB if retained for 62 days.
 
-- All **104 offline tests passed** with `python -m unittest discover -s test -q`.
+- All **109 offline tests passed** with `python -m unittest discover -s test -q`.
   Python compilation, Bash syntax checks and git diff checks also passed.
   Revalidated the existing real staging file and converted all 235,020 rows
   to PostgreSQL COPY input values, 47,004 per market. This was an offline check.
+- Checked six points from the saved OpenAPI batch history example. Added
+  deterministic 500-item planning, exact numeric decoding and response
+  validation. Historical bucket prices stay separate from live asks.
+  No history endpoint was called. See [data model](docs/DATA_MODEL.md).
   Coverage includes transport/gzip, duplicate JSON keys, counts/types, UTC time
   provenance, idempotency, integrity, atomic failures, catalogs, exact amounts,
   schedule settings, gaps, late arrivals and recovery after corrupt input.
@@ -122,15 +150,16 @@ remain local and must not be uploaded to GitHub.
 
 ## Open issues and next task
 
-- Deploy and verify the [private analytics host](infra/host/README.md).
-  The release includes transactional loads, five business tables, dbt views
-  and checks, hourly and replay DAGs, a read-only Streamlit dashboard and
-  document retrieval. Database and host checks require AWS dependencies.
+- Check the 19:00 stop, overnight S3 continuity and the 07:00 restart.
+  Verify all pending hours are published once and the next dbt run passes.
+  Measure disk growth after 24 distinct batches. Check actual charges and
+  storage before any extension. End-of-trial schedules do not remove storage.
+- Keep inference disabled while Bedrock requires account-owner verification.
+  Do not change the account plan or add a paid provider without approval.
 - Verify provider ask/bid/fees, timestamp meaning, currency coverage, per-market
   freshness and historical endpoint grain before authoritative publication.
   Collection success alone cannot make an old source quote fresh.
-- Measure consecutive hourly captures and test actual boot, catch-up, graceful
-  shutdown and failure notifications. Provider history is outside S3 replay.
+- Test failure notifications and recovery. Provider history is outside S3 replay.
 - Test database size with indexes, bounded staging, backup growth, live query
   load, failure recovery and hourly catch-up. Price initial backfill and
   measure model usage. The $50 gross budget sends alerts. Obtain confirmation

@@ -10,20 +10,21 @@ This roadmap does not authorize AWS deployment.
 - [x] Local Bronze collector with gzip, UTC lineage, hourly idempotency and replay.
 - [x] Catalog pagination and source-flag reconciliation tools with offline tests.
 - [x] Full live catalog acceptance and exact bulk name-set reconciliation.
-- [x] Local exact-decimal JSONL staging preparation (database loading pending).
+- [x] Local exact-decimal JSONL staging preparation.
 - [ ] Complete API integration: metadata pagination, variant reconciliation,
   field mapping and quote freshness rules.
 - [x] Local Bronze collector and approved EventBridge/Lambda hourly collection
   into immutable S3 raw batches with UTC observation times and source lineage.
 - [ ] Historical API validation and controlled backfill: batches, checkpoints,
   retries, idempotency and recovery.
-- [ ] PostgreSQL local setup, staging and five business tables: dim_item,
-  dim_market, fact_price_history, price_latest, agg_price_daily; PK/FK and indexes.
-- [ ] Python JSON validation, field conversion and batch loading into staging.
-- [ ] dbt cleaning, deduplication, incremental models, relationships and daily aggregates.
-- [ ] Airflow ETL and separate backfill DAGs with dependencies, retries and S3 replay.
+- [x] PostgreSQL on EC2, temporary staging, five business tables, keys and indexes.
+- [x] Python JSON validation, field conversion and batch loading into staging.
+- [x] Incremental PostgreSQL publication, UTC daily samples and dbt serving checks.
+- [x] Airflow hourly ETL and separate on-demand S3 replay DAG.
+- [x] Streamlit item search, raw quotes, historical queries and read-only SQL tools.
+- [x] Private document retrieval with separate SQL evidence.
 - [ ] Python/dbt data quality gates, market-specific freshness, CloudWatch and SNS.
-- [ ] Streamlit search, market comparison, historical queries and read-only SQL tools.
+- [ ] Verify freshness thresholds before enabling current-price rankings.
 - [ ] AI Agent tool calling and RAG over schema/metric docs; price answers from SQL.
 - [ ] Integration tests, failure/replay checks, deployment review and approval.
 

@@ -49,6 +49,12 @@ The first setup runs one sync/build and starts Streamlit. The script sets
 a new publication awaits validation. Review `/cs2/<stack>/host` in CloudWatch
 for the deployment result. A successful stack alone does not imply a ready app.
 
+For the current deployment, Bedrock requires account eligibility verification.
+The active dashboard has an empty `BEDROCK_MODEL_ID`. Keep the template's
+`Model` parameter empty for new installations pending approval. The original
+host launch template still records the attempted model. A rebuild using the
+old parameter would attempt a documentation smoke test again.
+
 Airflow 2.11.0 has a separate `/opt/cs2/airflow-venv` installed using its Python
 3.12 constraints. Its metadata uses PostgreSQL database `airflow`. Migrations
 run before enabling `cs2-airflow-scheduler.service`. LocalExecutor parallelism
@@ -66,3 +72,8 @@ Systemd requests a graceful scheduler stop on shutdown. Unfinished database
 transactions roll back and verified batches can retry. If HTTP 429 stops the
 collector, inspect `openskin/control/rate-limited.json` and the provider's
 retry instructions before any manual resumption. Never overwrite a raw slot.
+
+The scheduled stop and the collector deadline do not remove the disk, raw
+objects, alarms, roles or budget. Check the last stop and plan an authorized
+retention or cleanup decision. The no-success alarm can fire after the
+planned collection deadline.

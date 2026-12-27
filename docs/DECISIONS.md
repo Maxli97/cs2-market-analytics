@@ -114,3 +114,7 @@ dbt, Airflow and cloud deployment are not implemented by this decision.
 - Load one saved batch per PostgreSQL transaction. Keep daily state in the same
   transaction, then run dbt serving views and checks. The read-only tools refuse
   untested publications. Keep model inference separate from price evidence.
+- Keep local retrieval and read-only SQL available when model access fails.
+  During acceptance the service required account eligibility verification.
+  Leave optional inference disabled pending resolution. Retain all historical
+  data during this trial and remeasure capacity before a second month.

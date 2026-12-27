@@ -4,7 +4,7 @@ Estimate dated 2026-12-27 for US East (N. Virginia). All figures are USD,
 before promotional credits and tax. The selected pilot keeps hourly collection
 running around the clock and schedules the analytics host for 12 hours daily.
 Assess 31 and 62 days of operation. Keep $50 as a monthly cost review point.
-The budget and independent AWS ingest stacks are active. See [status](../STATUS.md)
+The budget, AWS ingest and analytics stacks are active. See [status](../STATUS.md)
 for the deployed components. Review any increase over the baseline before launch.
 
 ## Selected pilot for 07:00–19:00 daily
@@ -28,6 +28,27 @@ setup day. At the same rates this lowers a 31-day estimate by $0.40 to
 $37.46–40.46. The host sends a low-space signal below 12 GiB free. Verify
 the actual disk growth before extending the run. A different instance type
 requires a fresh estimate. Do not automatically select a higher-cost fallback.
+
+### First live capacity check
+
+The first PostgreSQL batch produced 235,020 rows per fact, latest and daily
+table. `pg_total_relation_size` including indexes returned 66,387,968 bytes
+for history, 41,213,952 for latest and 40,689,664 for the daily table.
+After startup the filesystem reported 88,638 MiB free (86.56 GiB).
+
+| Linear projection | History | Daily | Three tables including latest |
+|---|---:|---:|---:|
+| 31 days | 46.00 GiB | 1.17 GiB | 47.21 GiB |
+| 62 days | 92.00 GiB | 2.35 GiB | 94.39 GiB |
+
+These are total relation sizes, using one history batch per hour, one daily
+cohort per UTC date and one latest cohort. They omit index expansion,
+dead tuples from updates, WAL, temporary space, packages and other tables.
+The first month looks feasible at that rate. Full 62-day history is unsafe
+to assume on this volume. Measure after 24 distinct batches and review the
+cost of retention or extra disk before extending. Never discard raw or
+curated history automatically. The first run also incurs a partial setup
+day, including a short rollback. Actual charges may be delayed.
 
 The 62-day projection uses two 31-day months at the same rate. At $100
 of available, eligible credits this leaves about $8.28 beyond the reserve.
