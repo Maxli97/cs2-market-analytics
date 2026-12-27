@@ -101,10 +101,14 @@ def verify_stage(path, expected=None):
     return manifest
 
 
-def stage_batch(batch, output_root="data/staging/openskin"):
+def stage_batch(batch, output_root="data/staging/openskin", *, live_hour=None, source_url=None):
     """Return (staging directory, manifest, skipped); never load a database."""
     batch = Path(batch)
-    source = verify_batch(batch)
+    source = verify_batch(batch, source_url)
+    if live_hour is not None and (
+        source["schema_version"] != 2 or source["mode"] != "live" or source["collection_hour"] != live_hour
+    ):
+        raise ValueError(f"Expected a verified live Bronze batch for {live_hour}")
     batch_id = source_identity(source)
     expected = {"schema_version": 1, "transform_version": TRANSFORM_VERSION, "batch_id": batch_id,
                 "source_url": source["source_url"], "source_mode": source["mode"],

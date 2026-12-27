@@ -109,3 +109,37 @@ PostgreSQL `numeric` loading. The converter does not discard missing markets,
 carry old quotes forward, infer currency or analyze nested patterns. Batch
 relocation does not change identity. It validates existing artifacts before
 skipping and never replaces corrupt output silently.
+
+## Overnight catch-up
+
+`python -m src.catch_up_openskin` stages a range of completed local live
+hours in UTC order. Supply a Bronze root containing `prices/` and two
+timezone-aware timestamps on whole UTC hours. The start is included and
+the end excluded. A 07:00 startup covers the previous 19:00 through 06:00.
+For example, with a populated local root, a 12-hour check would use
+
+```powershell
+python -m src.catch_up_openskin --bronze-root data/raw/openskin/bronze_verified --start 2026-12-26T19:00:00-07:00 --end 2026-12-27T07:00:00-07:00
+```
+
+The example dates illustrate the window. The repository contains no raw
+datasets. The command makes no HTTP requests. It checks schema version 2,
+live provenance, the expected source URL, request hour and integrity before
+staging. It preserves receipt times. Legacy and replay batches remain
+available to the single-batch tool. `--base-url` specifies the expected
+provider. `--output-root` selects a staging directory.
+
+The JSON report counts newly staged batches and rows, verified skips and
+missing UTC slots. Missing hours yield exit code 2 after processing the
+available hours. A validation or I/O failure stops the run with exit code 1.
+Rerun the same range after recovery. A missing observation cannot be
+reconstructed by fetching today's price. Never mark partial output as a
+fully published day.
+
+An offline trial used a single verified payload with 12 simulated collection
+times under a separate test URL in temporary storage. The initial run staged
+2,820,240 rows in 66.22 seconds. A repeat verified and skipped all 12 batches
+in 22.92 seconds. No fixture remained. Database writes, Airflow recovery,
+S3 discovery and the duration until the dashboard is current need further
+testing. The local tool retains its output for downstream loading. Before
+deployment, bound staging retention using verified publication checkpoints.

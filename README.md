@@ -28,6 +28,11 @@ architecture, data modeling, and analytical processing.
 Local JSONL staging preparation is also implemented; database loading is pending.
 See STATUS.md for executed live checks and current limitations.
 
+The [12-hour EC2 pilot](docs/AWS_COST_ESTIMATE.md) keeps hourly collection
+independent of the 07:00–19:00 analytics window (UTC−07:00).
+[Overnight catch-up](docs/LOCAL_INGESTION.md#overnight-catch-up) is tested
+locally. Cloud scheduling and S3 ingestion have yet to be deployed.
+
 The target design was aligned with the revised
 [project proposal](docs/project%20proposal.docx) on 2026-10-30. PostgreSQL,
 Python/dbt, Airflow and AI query components below are planned, not implemented.

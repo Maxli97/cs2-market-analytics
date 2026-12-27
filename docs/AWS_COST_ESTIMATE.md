@@ -1,13 +1,64 @@
 # V1 hosting costs on AWS
 
 Estimate dated 2026-12-27 for US East (N. Virginia). All figures are USD,
-before promotional credits and tax. The goal is continuous operation for
-31 days, with a 62-day scenario if sufficient credits are awarded. Keep
-$50 as a monthly cost review point. A modest overrun is acceptable in
-planning. No higher spending limit has been authorized. Deployment is paused.
-None of the AWS configurations has been provisioned, benchmarked or adopted.
+before promotional credits and tax. The selected pilot keeps hourly collection
+running around the clock and schedules the analytics host for 12 hours daily.
+Assess 31 and 62 days of operation. Keep $50 as a monthly cost review point.
+All checks so far are local. No deployment or cost commitment has been made.
 
-## Continuous operation near $50
+## Selected pilot for 07:00–19:00 daily
+
+Use an on-demand Linux `t4g.large` with 2 vCPUs, 8 GiB RAM, 100 GB of
+gp3 storage and an auto-assigned public IPv4 address. At 372 active hours
+the host costs $25.00, IPv4 costs $1.86 and the full month of disk costs
+$8.00. The $3–6 allowance below includes continuous collection, backups,
+monitoring and limited inference. The 12-hour host schedule does not reduce
+the hourly data volume. A fixed public address retained overnight adds
+about $1.86 per 31 days.
+
+| Period | Planned collections | Host hours | Estimated cost | High estimate plus $5 per month |
+|---|---:|---:|---:|---:|
+| 30 days | 720 | 360 | $36.99–39.99 | $44.99 |
+| 31 days | 744 | 372 | $37.86–40.86 | $45.86 |
+| 62 days | 1,488 | 744 | $75.72–81.72 | $91.72 |
+
+The 62-day projection uses two 31-day months at the same rate. At $100
+of available, eligible credits this leaves about $8.28 beyond the reserve.
+Revisit storage and snapshot growth, initial backfill and remaining credit
+before extending the pilot. Allow for [account plan and instance type
+limits](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html).
+These figures assume normal on-demand pricing without an instance discount.
+
+### Pilot controls
+
+The [CloudFormation template](../infra/ec2-hours.json) defines two
+[Scheduler targets](https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html)
+for one existing EBS-backed instance. Its role can only start or stop the
+specified instance. The trust policy restricts access to the stack account
+and schedule group. It provisions no host, public endpoint or collector.
+Both schedules default to `DISABLED`. No stack has been created.
+
+- `Etc/GMT+7` is the IANA fixed-offset zone for UTC−07:00. The requested
+  local times map to 14:00 UTC for start and 02:00 UTC the next day for stop.
+  [Scheduler has minute precision](https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html).
+  Boot, service checks and catch-up take additional time. Display the last
+  published time until new batches pass validation.
+- For an approved trial, supply `InstanceId`, `FirstLocalDay` (inclusive)
+  and `AfterLastLocalDay` (exclusive). Use dates 31 days apart for the first
+  run. Both bounds fall at local midnight. Check the final 19:00 stop falls
+  inside the interval before enabling both schedules with `ScheduleState`.
+- Confirm independent hourly collection and its no-success alert first.
+  At startup process unpublished Bronze slots including earlier gaps. For a
+  normal night this covers 19:00 through 06:00. The 07:00 batch proceeds
+  independently. See the [offline staging check](LOCAL_INGESTION.md#overnight-catch-up).
+- Before 19:00, drain writes and checkpoint unfinished tasks. Use independent
+  monitoring for missed starts, failed stops and collector health. The
+  template bounds retries. An unsuccessful stop or disabling schedules while
+  running can leave the instance billable. Check the final state explicitly.
+  Storage remains billable after shutdown. Confirm authorized cleanup and
+  recovery before retiring resources.
+
+## Alternative for a continuously available dashboard
 
 The first candidate to test for a continuously available private demo is
 one [Lightsail Linux general purpose instance](https://aws.amazon.com/lightsail/pricing/)
@@ -103,16 +154,17 @@ concurrent queries or the capacity of any AWS host.
 ## EC2 options for comparison
 
 All options keep the hourly EventBridge Scheduler, Lambda and S3 collection
-independent of the analytical host. The first three run PostgreSQL, Airflow,
+independent of the analytical host. The first four run PostgreSQL, Airflow,
 Python/dbt, Streamlit and the read-only SQL tools on one Linux arm64
 `t4g.large` host. They use local document retrieval and metered Bedrock
 inference. Each has 100 GB of gp3 disk and one auto-assigned public IPv4
 while running. The disk remains allocated while stopped.
 
-| Service availability | Compute, IPv4 and disk | Other allowance | Project per month |
+| Service availability | Compute, IPv4 and disk | Other allowance | Project per 730 hours |
 |---|---:|---:|---:|
 | 2 hours daily, daily catch-up | $12.39 | $3–6 | $15.39–18.39 |
 | 8 hours daily, catch-up then hourly ETL | $25.57 | $3–6 | $28.57–31.57 |
+| 12 hours daily, catch-up then hourly ETL | $34.35 | $3–6 | $37.35–40.35 |
 | 24 hours daily on the same host | $60.71 | $3–6 | $63.71–66.71 |
 | 24-hour smaller host and separate processing every 6 hours | $39.23 including processing | $3–6 | $42.23–45.23 |
 

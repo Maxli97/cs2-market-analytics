@@ -95,3 +95,17 @@ These are local implementation/modeling choices, not verified provider refresh
 guarantees. Ask/bid semantics, historical endpoint grains and freshness thresholds
 still require evidence before authoritative database publication. PostgreSQL,
 dbt, Airflow and cloud deployment are not implemented by this decision.
+
+## 2026-12-27 — Trial a daytime analytics host with independent collection
+
+- Keep the price collection schedule hourly across all 24 hours. Choose
+  07:00–19:00 daily at UTC−07:00 for the first EC2 analytics host pilot.
+  The 31-day pilot aims for lower costs while accepting overnight downtime
+  for database queries, Streamlit and AI. Evaluate 62 days after measuring
+  storage, processing time and actual charges.
+- At startup reconcile missing and unpublished UTC slots, including gaps
+  older than the previous night. Preserve original timestamps and batch
+  identities. Treat the collection alert independently of host uptime.
+- The [cost estimate and trial controls](AWS_COST_ESTIMATE.md) describe an
+  offline-tested plan. No AWS resources or recurring schedules are active
+  as a result of this decision.
