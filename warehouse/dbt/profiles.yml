@@ -1,0 +1,14 @@
+cs2:
+  target: prod
+  outputs:
+    prod:
+      type: postgres
+      host: "{{ env_var('PGHOST', '127.0.0.1') }}"
+      port: "{{ env_var('PGPORT', '5432') | int }}"
+      dbname: "{{ env_var('PGDATABASE', 'cs2') }}"
+      user: "{{ env_var('PGUSER') }}"
+      password: "{{ env_var('PGPASSWORD') }}"
+      schema: marts
+      threads: 1
+      connect_timeout: 15
+      sslmode: "{{ env_var('PGSSLMODE', 'prefer') }}"

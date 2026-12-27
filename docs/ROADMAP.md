@@ -13,7 +13,7 @@ This roadmap does not authorize AWS deployment.
 - [x] Local exact-decimal JSONL staging preparation (database loading pending).
 - [ ] Complete API integration: metadata pagination, variant reconciliation,
   field mapping and quote freshness rules.
-- [ ] Local Bronze collector, then approved EventBridge/Lambda hourly collection
+- [x] Local Bronze collector and approved EventBridge/Lambda hourly collection
   into immutable S3 raw batches with UTC observation times and source lineage.
 - [ ] Historical API validation and controlled backfill: batches, checkpoints,
   retries, idempotency and recovery.

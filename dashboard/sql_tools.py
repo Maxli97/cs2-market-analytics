@@ -1,0 +1,107 @@
+"""Allowlisted, parameterized PostgreSQL reads; no arbitrary SQL interface."""
+
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+import os
+
+
+SEARCH = """SELECT market_hash_name FROM core.dim_item
+WHERE market_hash_name ILIKE %s ESCAPE '\\' ORDER BY market_hash_name LIMIT %s"""
+LATEST = """SELECT market_hash_name, market_code, ask, bid, currency, ask_state, usable_ask,
+freshness_status, observed_at, source_updated_at, batch_id
+FROM marts.market_prices WHERE market_hash_name = %s ORDER BY market_code LIMIT 5"""
+HISTORY = """SELECT b.observed_at, h.source_updated_at, m.market_code,
+h.ask, h.currency, h.ask_state, b.batch_id
+FROM core.fact_price_history h
+JOIN core.dim_item i USING (item_id) JOIN core.dim_market m USING (market_id)
+JOIN ops.ingestion_batch b USING (batch_key)
+WHERE i.market_hash_name = %s AND b.observed_at >= %s
+AND b.status = 'published'
+ORDER BY b.observed_at DESC, m.market_code LIMIT %s"""
+HEALTH = """SELECT (SELECT count(*) FROM core.dim_item) AS item_count,
+(SELECT count(*) FROM ops.ingestion_batch WHERE status = 'published') AS published_batches,
+(SELECT max(observed_at) FROM ops.ingestion_batch WHERE status = 'published') AS last_observed_at"""
+ROLE_CHECK = """SELECT current_setting('transaction_read_only') = 'on'
+AND NOT EXISTS (SELECT 1 FROM ops.ingestion_batch WHERE status='published' AND tested_at IS NULL)
+AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_user
+AND (rolsuper OR rolcreatedb OR rolcreaterole))
+AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname IN ('core','marts','ops','staging') AND c.relkind IN ('r','p','v','m')
+AND has_table_privilege(current_user, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
+AS restricted"""
+
+
+def _bound(value, low, high, label):
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError(f"{label} must be an integer between {low} and {high}")
+    return value
+
+
+def exact_amount(value):
+    """Keep authoritative monetary output decimal, never round through float."""
+    if value is None:
+        return "—"
+    if not isinstance(value, (Decimal, int, str)) or isinstance(value, bool):
+        raise ValueError("Monetary output must be exact decimal data")
+    amount = Decimal(str(value))
+    if not amount.is_finite():
+        raise ValueError("Monetary output must be finite")
+    return format(amount, "f")
+
+
+class ReadOnlyTools:
+    """One short-lived restricted transaction per tool invocation."""
+
+    def __init__(self, connector=None):
+        self.connector = connector
+
+    def _query(self, sql, params=()):
+        if self.connector is None:
+            import psycopg
+            from psycopg.rows import dict_row
+            connection = psycopg.connect(
+                host=os.environ.get("PGHOST", "127.0.0.1"),
+                port=os.environ.get("PGPORT", "5432"),
+                dbname=os.environ.get("PGDATABASE", "cs2"),
+                user=os.environ.get("PGUSER", "cs2_reader"),
+                password=os.environ.get("PGPASSWORD", ""),
+                connect_timeout=5, row_factory=dict_row,
+                options="-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000",
+            )
+            connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        else:
+            connection = self.connector()
+        with connection:
+            with connection.cursor() as cursor:
+                cursor.execute(ROLE_CHECK)
+                role = cursor.fetchone()
+                if not role or role.get("restricted") is not True:
+                    raise PermissionError("Serving requires tested batches and a restricted read-only database role")
+                cursor.execute(sql, params)
+                return cursor.fetchall()
+
+    def search_items(self, text, limit=25):
+        if not isinstance(text, str) or not 2 <= len(text.strip()) <= 150:
+            raise ValueError("Search requires 2–150 characters")
+        escaped = text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return self._query(SEARCH, (f"%{escaped}%", _bound(limit, 1, 50, "limit")))
+
+    def latest_prices(self, name):
+        self._name(name)
+        return self._query(LATEST, (name,))
+
+    def price_history(self, name, days=7, limit=1500):
+        self._name(name)
+        days = _bound(days, 1, 31, "days")
+        limit = _bound(limit, 1, 2000, "limit")
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        return self._query(HISTORY, (name, cutoff, limit))
+
+    def health(self):
+        rows = self._query(HEALTH)
+        return rows[0] if rows else {}
+
+    @staticmethod
+    def _name(name):
+        if not isinstance(name, str) or not 1 <= len(name) <= 300:
+            raise ValueError("An exact item name is required")

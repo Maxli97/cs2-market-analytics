@@ -106,6 +106,11 @@ dbt, Airflow and cloud deployment are not implemented by this decision.
 - At startup reconcile missing and unpublished UTC slots, including gaps
   older than the previous night. Preserve original timestamps and batch
   identities. Treat the collection alert independently of host uptime.
-- The [cost estimate and trial controls](AWS_COST_ESTIMATE.md) describe an
-  offline-tested plan. No AWS resources or recurring schedules are active
-  as a result of this decision.
+- Use [bounded schedules](AWS_COST_ESTIMATE.md) with explicit UTC milliseconds.
+  The first cloud trial confirmed that second-only bounds fail resource creation.
+- Use a private EC2 pilot with no inbound ports. The host role can read only
+  the price prefix. Session Manager provides private access. Keep dependencies
+  on AWS. Check any increase over the original estimate before provisioning.
+- Load one saved batch per PostgreSQL transaction. Keep daily state in the same
+  transaction, then run dbt serving views and checks. The read-only tools refuse
+  untested publications. Keep model inference separate from price evidence.

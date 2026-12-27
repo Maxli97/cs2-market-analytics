@@ -4,7 +4,8 @@ Estimate dated 2026-12-27 for US East (N. Virginia). All figures are USD,
 before promotional credits and tax. The selected pilot keeps hourly collection
 running around the clock and schedules the analytics host for 12 hours daily.
 Assess 31 and 62 days of operation. Keep $50 as a monthly cost review point.
-All checks so far are local. No deployment or cost commitment has been made.
+The budget and independent AWS ingest stacks are active. See [status](../STATUS.md)
+for the deployed components. Review any increase over the baseline before launch.
 
 ## Selected pilot for 07:00–19:00 daily
 
@@ -22,6 +23,12 @@ about $1.86 per 31 days.
 | 31 days | 744 | 372 | $37.86–40.86 | $45.86 |
 | 62 days | 1,488 | 744 | $75.72–81.72 | $91.72 |
 
+The initial deployment uses a 95 GiB disk target to leave room for the partial
+setup day. At the same rates this lowers a 31-day estimate by $0.40 to
+$37.46–40.46. The host sends a low-space signal below 12 GiB free. Verify
+the actual disk growth before extending the run. A different instance type
+requires a fresh estimate. Do not automatically select a higher-cost fallback.
+
 The 62-day projection uses two 31-day months at the same rate. At $100
 of available, eligible credits this leaves about $8.28 beyond the reserve.
 Revisit storage and snapshot growth, initial backfill and remaining credit
@@ -36,7 +43,8 @@ The [CloudFormation template](../infra/ec2-hours.json) defines two
 for one existing EBS-backed instance. Its role can only start or stop the
 specified instance. The trust policy restricts access to the stack account
 and schedule group. It provisions no host, public endpoint or collector.
-Both schedules default to `DISABLED`. No stack has been created.
+Both schedules default to `DISABLED`. The combined host template embeds these
+schedules, so a separate start/stop stack is unnecessary for a new host.
 
 - `Etc/GMT+7` is the IANA fixed-offset zone for UTC−07:00. The requested
   local times map to 14:00 UTC for start and 02:00 UTC the next day for stop.
@@ -239,7 +247,8 @@ billable services. Only count awards after they appear in Billing.
 The two other options, Amplify and RDS or Aurora, would add services to the
 single-host plan. Self-managed PostgreSQL on EC2 does not count as RDS.
 There is no additional award for completing more than five eligible activities.
-These are possible exercises only. No credit activity was initiated.
+Account-specific awards are excluded from these cost estimates. Verify the
+actual Billing credit ledger before budgeting against an award.
 
 ## Before committing to a configuration
 

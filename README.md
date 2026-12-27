@@ -24,29 +24,28 @@ architecture, data modeling, and analytical processing.
 
 **Current Phase:** V1 — Data Ingestion & Basic Query
 
-**Status:** Local Bronze collection, catalog pagination and offline replay are implemented.
-Local JSONL staging preparation is also implemented; database loading is pending.
-See STATUS.md for executed live checks and current limitations.
+The hourly AWS collector has published its first private S3 snapshot. The
+analytics release covers [PostgreSQL and dbt](warehouse/README.md), Airflow,
+read-only Streamlit queries and documentation retrieval. See
+[STATUS.md](STATUS.md) for verified deployments and remaining checks.
 
 The [12-hour EC2 pilot](docs/AWS_COST_ESTIMATE.md) keeps hourly collection
 independent of the 07:00–19:00 analytics window (UTC−07:00).
 [Overnight catch-up](docs/LOCAL_INGESTION.md#overnight-catch-up) is tested
-locally. Cloud scheduling and S3 ingestion have yet to be deployed.
+locally. The [host runbook](infra/host/README.md) describes catch-up,
+validation and private dashboard access.
 
 The target design was aligned with the revised
-[project proposal](docs/project%20proposal.docx) on 2026-10-30. PostgreSQL,
-Python/dbt, Airflow and AI query components below are planned, not implemented.
-
-See [STATUS.md](STATUS.md) for current development progress.
+[project proposal](docs/project%20proposal.docx) on 2026-10-30.
 
 ## Planned Features
 
 ### V1 — Data Ingestion & Basic Query
 
 - [ ] OpenSkin API integration
-- [ ] Hourly automated data collection
+- [x] Hourly automated data collection
 - [ ] Historical backfill with checkpoints, retries and idempotent recovery
-- [ ] Amazon S3 Bronze raw JSON storage and replay
+- [x] Amazon S3 Bronze raw JSON storage and offline replay tests
 - [ ] PostgreSQL staging and five core business tables with keys and indexes
 - [ ] Python JSON validation, field mapping and batch loading
 - [ ] dbt cleaning, deduplication, incremental models and daily aggregation

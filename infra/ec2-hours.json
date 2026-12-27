@@ -59,8 +59,8 @@
       "Properties": {
         "GroupName": {"Ref": "HostHours"},
         "State": {"Ref": "ScheduleState"},
-        "StartDate": {"Fn::Sub": "${FirstLocalDay}T07:00:00Z"},
-        "EndDate": {"Fn::Sub": "${AfterLastLocalDay}T07:00:00Z"},
+        "StartDate": {"Fn::Sub": "${FirstLocalDay}T07:00:00.000Z"},
+        "EndDate": {"Fn::Sub": "${AfterLastLocalDay}T07:00:00.000Z"},
         "ScheduleExpressionTimezone": "Etc/GMT+7",
         "ScheduleExpression": "cron(0 7 * * ? *)",
         "FlexibleTimeWindow": {"Mode": "OFF"},
@@ -77,8 +77,8 @@
       "Properties": {
         "GroupName": {"Ref": "HostHours"},
         "State": {"Ref": "ScheduleState"},
-        "StartDate": {"Fn::Sub": "${FirstLocalDay}T07:00:00Z"},
-        "EndDate": {"Fn::Sub": "${AfterLastLocalDay}T07:00:00Z"},
+        "StartDate": {"Fn::Sub": "${FirstLocalDay}T07:00:00.000Z"},
+        "EndDate": {"Fn::Sub": "${AfterLastLocalDay}T07:00:00.000Z"},
         "ScheduleExpressionTimezone": "Etc/GMT+7",
         "ScheduleExpression": "cron(0 19 * * ? *)",
         "FlexibleTimeWindow": {"Mode": "OFF"},

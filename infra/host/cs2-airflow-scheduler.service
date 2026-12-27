@@ -1,0 +1,31 @@
+[Unit]
+Description=CS2 Airflow scheduler with PostgreSQL metadata
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=cs2_loader
+Group=cs2_loader
+WorkingDirectory=/opt/cs2/app
+EnvironmentFile=/etc/cs2/loader.env
+EnvironmentFile=/etc/cs2/airflow.env
+Environment=HOME=/var/lib/cs2_loader
+Environment=PATH=/opt/cs2/venv/bin:/opt/cs2/airflow-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+ExecStart=/opt/cs2/airflow-venv/bin/airflow scheduler
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=180
+KillSignal=SIGTERM
+KillMode=mixed
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cs2_loader /opt/cs2/app/data /opt/cs2/app/warehouse/dbt/target /opt/cs2/app/warehouse/dbt/logs /opt/cs2/app/warehouse/dbt/dbt_packages
+UMask=0077
+MemoryMax=4G
+
+[Install]
+WantedBy=multi-user.target

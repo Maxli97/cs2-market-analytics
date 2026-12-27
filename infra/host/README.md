@@ -1,0 +1,66 @@
+# Ubuntu host bootstrap
+
+Render the combined CloudFormation template with `python -m infra.build_host`.
+It includes the bounded host schedules in `infra/ec2-hours.json`. Supply the
+ingestion stack's bucket and alarm topic, a reviewed Git commit, the digest
+of its GitHub tarball, and the trial dates. Review the region, instance
+eligibility and gross cost before enabling the schedules. Use default VPC
+subnets with an internet route for package installation. The security group
+has no inbound rules. The encrypted root disk persists across stops and is
+deleted at termination. Preserve any required backups before replacement.
+
+Cloud-init verifies the archive before extraction. For a manual rerun on the
+authorized host with the same environment, the core setup command is
+
+```bash
+BRONZE_BUCKET=approved-bucket AWS_DEFAULT_REGION=us-east-1 \
+  bash /opt/cs2/app/infra/host/setup.sh
+```
+
+`BEDROCK_MODEL_ID` is optional. The dashboard counts at most 300 model
+attempts per UTC calendar month per persistent dashboard home, including a
+synthetic startup check when enabled. This application limit does not cap
+AWS billing. Questions and documentation excerpts are sent to the US Nova 2
+Lite profile only on request. Market evidence is displayed directly from SQL.
+Unix peer authentication maps `cs2_loader` and `cs2_dashboard` OS identities to
+the matching PostgreSQL roles. PostgreSQL listens locally. The loader owns the
+analytics and Airflow metadata databases. The dashboard role receives SELECT,
+read-only transaction defaults and five-second statement timeout. Defaults and
+grants cover subsequent dbt views. No public dashboard or Airflow webserver is
+started. From an already authorized AWS CLI with Session Manager support,
+forward the dashboard for the lifetime of the session with
+
+```bash
+aws ssm start-session --region us-east-1 --target "$INSTANCE_ID" \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8501"],"localPortNumber":["8501"]}'
+```
+
+Open `http://127.0.0.1:8501` while the instance is running.
+
+Main environment: `/etc/cs2/loader.env`, main venv `/opt/cs2/venv`. Run Python and
+dbt commands as `cs2_loader` from `/opt/cs2/app`. `/opt/cs2/run-etl.sh` imports the
+environment, calls `python -m src.sync_bronze` and then `dbt build`. Additional
+arguments are passed to the sync CLI. Its failures stop the wrapper before dbt.
+The first setup runs one sync/build and starts Streamlit. The script sets
+`tested_at` only after a successful build. Dashboard reads fail closed while
+a new publication awaits validation. Review `/cs2/<stack>/host` in CloudWatch
+for the deployment result. A successful stack alone does not imply a ready app.
+
+Airflow 2.11.0 has a separate `/opt/cs2/airflow-venv` installed using its Python
+3.12 constraints. Its metadata uses PostgreSQL database `airflow`. Migrations
+run before enabling `cs2-airflow-scheduler.service`. LocalExecutor parallelism
+is two. `cs2_hourly` reconciles up to 24 missing publications per run.
+For `cs2_backfill` pass UTC hours such as `{"start":"2026-12-27T22:00:00Z",
+"end":"2026-12-27T23:00:00Z"}`. The end is exclusive. Check the logged
+missing hours and remaining batches. Replay reads saved S3 batches only.
+Re-run to drain larger windows. Provider history is a separate workstream.
+
+Inspect `/var/log/cs2-bootstrap.log`, `journalctl -u cs2-dashboard`, and
+`journalctl -u cs2-airflow-scheduler`. Pip freezes are saved under `/opt/cs2/`.
+No shell tracing is enabled. Scripts are idempotent for initial roles/databases,
+but package upgrades or permission changes still require a planned deployment.
+Systemd requests a graceful scheduler stop on shutdown. Unfinished database
+transactions roll back and verified batches can retry. If HTTP 429 stops the
+collector, inspect `openskin/control/rate-limited.json` and the provider's
+retry instructions before any manual resumption. Never overwrite a raw slot.

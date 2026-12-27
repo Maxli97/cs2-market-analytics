@@ -24,8 +24,8 @@ class HostScheduleTests(unittest.TestCase):
         for name in schedules:
             props = self.resources[name]["Properties"]
             self.assertEqual(props["State"], {"Ref": "ScheduleState"})
-            self.assertEqual(props["StartDate"], {"Fn::Sub": "${FirstLocalDay}T07:00:00Z"})
-            self.assertEqual(props["EndDate"], {"Fn::Sub": "${AfterLastLocalDay}T07:00:00Z"})
+            self.assertEqual(props["StartDate"], {"Fn::Sub": "${FirstLocalDay}T07:00:00.000Z"})
+            self.assertEqual(props["EndDate"], {"Fn::Sub": "${AfterLastLocalDay}T07:00:00.000Z"})
             self.assertEqual(props["GroupName"], {"Ref": "HostHours"})
 
     def test_host_hours_and_targets(self):

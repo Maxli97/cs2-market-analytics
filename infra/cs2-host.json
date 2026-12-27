@@ -1,0 +1,561 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "CS2 private analytics, verified release, 07:00 to 19:00 UTC-07.",
+  "Parameters": {
+    "FirstLocalDay": {
+      "Type": "String",
+      "AllowedPattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+      "Description": "First included date, YYYY-MM-DD at UTC-07 midnight."
+    },
+    "AfterLastLocalDay": {
+      "Type": "String",
+      "AllowedPattern": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+      "Description": "First excluded date, YYYY-MM-DD at UTC-07 midnight, after the final stop."
+    },
+    "ScheduleState": {
+      "Type": "String",
+      "Default": "DISABLED",
+      "AllowedValues": [
+        "DISABLED",
+        "ENABLED"
+      ]
+    },
+    "BronzeBucket": {
+      "Type": "String",
+      "AllowedPattern": "cs2-v1-[a-z0-9-]+-bronze-[a-z0-9]+"
+    },
+    "Release": {
+      "Type": "String",
+      "AllowedPattern": "[0-9a-f]{40}"
+    },
+    "ReleaseSHA256": {
+      "Type": "String",
+      "AllowedPattern": "[0-9a-f]{64}"
+    },
+    "Model": {
+      "Type": "String",
+      "AllowedValues": [
+        "",
+        "us.amazon.nova-2-lite-v1:0"
+      ],
+      "Default": ""
+    },
+    "HostType": {
+      "Type": "String",
+      "Default": "t4g.large",
+      "AllowedValues": [
+        "t4g.large",
+        "m7i-flex.large"
+      ]
+    },
+    "AlertTopic": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:sns:us-east-1:[0-9]{12}:cs2-v1-ingest-Alerts-[A-Za-z0-9]+"
+    }
+  },
+  "Resources": {
+    "HostHours": {
+      "Type": "AWS::Scheduler::ScheduleGroup"
+    },
+    "ScheduleRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "scheduler.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  },
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
+                      "HostHours",
+                      "Arn"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "StartStopOneHost",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ec2:StartInstances",
+                    "ec2:StopInstances"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${InstanceId}"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "StartHost": {
+      "Type": "AWS::Scheduler::Schedule",
+      "Properties": {
+        "GroupName": {
+          "Ref": "HostHours"
+        },
+        "State": {
+          "Ref": "ScheduleState"
+        },
+        "StartDate": {
+          "Fn::Sub": "${FirstLocalDay}T07:00:00.000Z"
+        },
+        "EndDate": {
+          "Fn::Sub": "${AfterLastLocalDay}T07:00:00.000Z"
+        },
+        "ScheduleExpressionTimezone": "Etc/GMT+7",
+        "ScheduleExpression": "cron(0 7 * * ? *)",
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "Target": {
+          "Arn": {
+            "Fn::Sub": "arn:${AWS::Partition}:scheduler:::aws-sdk:ec2:startInstances"
+          },
+          "RoleArn": {
+            "Fn::GetAtt": [
+              "ScheduleRole",
+              "Arn"
+            ]
+          },
+          "Input": {
+            "Fn::Sub": "{\"InstanceIds\":[\"${InstanceId}\"]}"
+          },
+          "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 300,
+            "MaximumRetryAttempts": 2
+          }
+        }
+      }
+    },
+    "StopHost": {
+      "Type": "AWS::Scheduler::Schedule",
+      "Properties": {
+        "GroupName": {
+          "Ref": "HostHours"
+        },
+        "State": {
+          "Ref": "ScheduleState"
+        },
+        "StartDate": {
+          "Fn::Sub": "${FirstLocalDay}T07:00:00.000Z"
+        },
+        "EndDate": {
+          "Fn::Sub": "${AfterLastLocalDay}T07:00:00.000Z"
+        },
+        "ScheduleExpressionTimezone": "Etc/GMT+7",
+        "ScheduleExpression": "cron(0 19 * * ? *)",
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "Target": {
+          "Arn": {
+            "Fn::Sub": "arn:${AWS::Partition}:scheduler:::aws-sdk:ec2:stopInstances"
+          },
+          "RoleArn": {
+            "Fn::GetAtt": [
+              "ScheduleRole",
+              "Arn"
+            ]
+          },
+          "Input": {
+            "Fn::Sub": "{\"InstanceIds\":[\"${InstanceId}\"]}"
+          },
+          "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 900,
+            "MaximumRetryAttempts": 4
+          }
+        }
+      }
+    },
+    "HostLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/cs2/${AWS::StackName}/host"
+        },
+        "RetentionInDays": 14
+      }
+    },
+    "HostStream": {
+      "Type": "AWS::Logs::LogStream",
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "HostLogs"
+        },
+        "LogStreamName": "analytics"
+      }
+    },
+    "HostRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "PilotResources",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:ListBucket",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:s3:::${BronzeBucket}"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "s3:prefix": "openskin/prices/"
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:GetObject",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:s3:::${BronzeBucket}/openskin/prices/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "logs:PutLogEvents",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "HostLogs",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ssm:UpdateInstanceInformation",
+                    "ssmmessages:CreateControlChannel",
+                    "ssmmessages:CreateDataChannel",
+                    "ssmmessages:OpenControlChannel",
+                    "ssmmessages:OpenDataChannel"
+                  ],
+                  "Resource": "*"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ExplainDocs": {
+      "Type": "AWS::IAM::Policy",
+      "Properties": {
+        "PolicyName": "ExplainProjectDocs",
+        "Roles": [
+          {
+            "Ref": "HostRole"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "bedrock:InvokeModel",
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite-v1:0"
+                },
+                "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-lite-v1:0",
+                "arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-2-lite-v1:0",
+                "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-2-lite-v1:0"
+              ]
+            }
+          ]
+        }
+      },
+      "Condition": "UseModel"
+    },
+    "HostProfile": {
+      "Type": "AWS::IAM::InstanceProfile",
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "HostRole"
+          }
+        ]
+      }
+    },
+    "PrivateGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "CS2 with no inbound rules"
+      }
+    },
+    "Launch": {
+      "Type": "AWS::EC2::LaunchTemplate",
+      "Properties": {
+        "LaunchTemplateData": {
+          "ImageId": {
+            "Fn::If": [
+              "ARM",
+              "{{resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id}}",
+              "{{resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id}}"
+            ]
+          },
+          "InstanceType": {
+            "Ref": "HostType"
+          },
+          "CreditSpecification": {
+            "Fn::If": [
+              "ARM",
+              {
+                "CpuCredits": "standard"
+              },
+              {
+                "Ref": "AWS::NoValue"
+              }
+            ]
+          },
+          "IamInstanceProfile": {
+            "Arn": {
+              "Fn::GetAtt": [
+                "HostProfile",
+                "Arn"
+              ]
+            }
+          },
+          "MetadataOptions": {
+            "HttpTokens": "required",
+            "HttpPutResponseHopLimit": 1
+          },
+          "InstanceInitiatedShutdownBehavior": "stop",
+          "Monitoring": {
+            "Enabled": false
+          },
+          "NetworkInterfaces": [
+            {
+              "DeviceIndex": 0,
+              "AssociatePublicIpAddress": true,
+              "DeleteOnTermination": true,
+              "Groups": [
+                {
+                  "Fn::GetAtt": [
+                    "PrivateGroup",
+                    "GroupId"
+                  ]
+                }
+              ]
+            }
+          ],
+          "BlockDeviceMappings": [
+            {
+              "DeviceName": "/dev/sda1",
+              "Ebs": {
+                "VolumeType": "gp3",
+                "VolumeSize": {
+                  "Fn::If": [
+                    "ARM",
+                    95,
+                    80
+                  ]
+                },
+                "Encrypted": true,
+                "DeleteOnTermination": true
+              }
+            }
+          ],
+          "UserData": {
+            "Fn::Base64": {
+              "Fn::Join": [
+                "",
+                [
+                  "#!/usr/bin/env bash\nset -Eeuo pipefail\numask 022\nexport AWS_DEFAULT_REGION='",
+                  {
+                    "Ref": "AWS::Region"
+                  },
+                  "' BRONZE_BUCKET='",
+                  {
+                    "Ref": "BronzeBucket"
+                  },
+                  "'\nexport CS2_HOST_LOG='",
+                  {
+                    "Ref": "HostLogs"
+                  },
+                  "' BEDROCK_MODEL_ID='",
+                  {
+                    "Ref": "Model"
+                  },
+                  "'\nexport DEBIAN_FRONTEND=noninteractive\nexec > >(tee -a /var/log/cs2-install.log) 2>&1\ntrap 'echo \"# CS2-FAILED bootstrap at $LINENO\" >/dev/console; if [[ -f /opt/cs2/app/infra/host/report.py ]]; then /usr/bin/python3 /opt/cs2/app/infra/host/report.py FAILED || true; fi' ERR\necho '# CS2-DOWNLOADING' >/dev/console\napt-get -o Acquire::Retries=3 update -qq\napt-get -o Acquire::Retries=3 install -y -qq ca-certificates curl python3-boto3\ninstall -d -m 0755 /opt/cs2/app\narchive=$(mktemp /opt/cs2/release.XXXXXXXX)\ncurl -fsSL --max-time 120 --retry 2 --proto '=https' --proto-redir '=https' \\\n  'https://codeload.github.com/Maxli97/cs2-market-analytics/tar.gz/",
+                  {
+                    "Ref": "Release"
+                  },
+                  "' -o \"$archive\"\nprintf '%s  %s\\n' '",
+                  {
+                    "Ref": "ReleaseSHA256"
+                  },
+                  "' \"$archive\" | sha256sum --check -\ntar -xzf \"$archive\" --no-same-owner --strip-components=1 -C /opt/cs2/app\ncd /opt/cs2/app\necho '",
+                  {
+                    "Ref": "Release"
+                  },
+                  "' > /opt/cs2/release.txt\n/usr/bin/python3 infra/host/report.py VERIFIED\nbash infra/host/setup.sh\n/usr/bin/python3 infra/host/report.py FINISHED\n"
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "InstanceId": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "LaunchTemplate": {
+          "LaunchTemplateId": {
+            "Ref": "Launch"
+          },
+          "Version": {
+            "Fn::GetAtt": [
+              "Launch",
+              "LatestVersionNumber"
+            ]
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Ref": "AWS::StackName"
+            }
+          }
+        ]
+      },
+      "DependsOn": "HostStream"
+    },
+    "HostFaults": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "HostLogs"
+        },
+        "FilterPattern": "?\"CS2-FAILED\" ?\"CS2-ETL-FAILED\" ?\"CS2-LOW-DISK\"",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": {
+              "Ref": "AWS::StackName"
+            },
+            "MetricName": "HostFailures",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "JobAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "cs2-v1-ingest-${AWS::StackName}-JobAlarm"
+        },
+        "AlarmActions": [
+          {
+            "Ref": "AlertTopic"
+          }
+        ],
+        "Namespace": {
+          "Ref": "AWS::StackName"
+        },
+        "MetricName": "HostFailures",
+        "Dimensions": [],
+        "Period": 300,
+        "Statistic": "Sum",
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "ScheduleAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "cs2-v1-ingest-${AWS::StackName}-ScheduleAlarm"
+        },
+        "AlarmActions": [
+          {
+            "Ref": "AlertTopic"
+          }
+        ],
+        "Namespace": "AWS/Scheduler",
+        "MetricName": "TargetErrorCount",
+        "Dimensions": [
+          {
+            "Name": "ScheduleGroup",
+            "Value": {
+              "Ref": "HostHours"
+            }
+          }
+        ],
+        "Period": 300,
+        "Statistic": "Sum",
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    }
+  },
+  "Conditions": {
+    "ARM": {
+      "Fn::Equals": [
+        {
+          "Ref": "HostType"
+        },
+        "t4g.large"
+      ]
+    },
+    "UseModel": {
+      "Fn::Equals": [
+        {
+          "Ref": "Model"
+        },
+        "us.amazon.nova-2-lite-v1:0"
+      ]
+    }
+  },
+  "Outputs": {
+    "Host": {
+      "Value": {
+        "Ref": "InstanceId"
+      }
+    },
+    "BootLog": {
+      "Value": {
+        "Ref": "HostLogs"
+      }
+    }
+  }
+}
