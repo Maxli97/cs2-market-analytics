@@ -14,3 +14,9 @@ data/staging/
 
 .vscode/
 .idea/
+
+build/
+warehouse/dbt/target/
+warehouse/dbt/logs/
+warehouse/dbt/.user.yml
+warehouse/dbt/dbt_packages/

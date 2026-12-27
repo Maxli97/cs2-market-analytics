@@ -1,0 +1,444 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Private CS2 V1 Bronze, hourly collection and alarms.",
+  "Parameters": {
+    "AlertEmail": {
+      "Type": "String",
+      "NoEcho": true
+    },
+    "EndUtc": {
+      "Type": "String",
+      "Description": "UTC end of the approved pilot, ISO 8601"
+    },
+    "CollectionState": {
+      "Type": "String",
+      "Default": "DISABLED",
+      "AllowedValues": [
+        "DISABLED",
+        "ENABLED"
+      ]
+    }
+  },
+  "Resources": {
+    "Bronze": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced"
+            }
+          ]
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
+        }
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "EnforceWrites": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Properties": {
+        "Bucket": {
+          "Ref": "Bronze"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "Bronze",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${Bronze.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            },
+            {
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:PutObject",
+              "Resource": {
+                "Fn::Sub": "${Bronze.Arn}/openskin/*"
+              },
+              "Condition": {
+                "Null": {
+                  "s3:if-none-match": "true"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "HourlyLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${AWS::StackName}-hourly"
+        },
+        "RetentionInDays": 14
+      }
+    },
+    "WorkerRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "PilotResources",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:ListBucket",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Bronze",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:PutObject",
+                    "s3:GetObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "${Bronze.Arn}/openskin/prices/*"
+                    },
+                    {
+                      "Fn::Sub": "${Bronze.Arn}/openskin/control/rate-limited.json"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "HourlyLogs",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Collector": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": "${AWS::StackName}-hourly"
+        },
+        "Runtime": "python3.12",
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "WorkerRole",
+            "Arn"
+          ]
+        },
+        "MemorySize": 2048,
+        "Timeout": 180,
+        "Environment": {
+          "Variables": {
+            "BRONZE_BUCKET": {
+              "Ref": "Bronze"
+            }
+          }
+        },
+        "Code": {
+          "ZipFile": "\"\"\"Bounded standard-library HTTPS transport and strict raw JSON decoding.\"\"\"\nfrom datetime import datetime, timezone\nimport gzip\nimport hashlib\nimport http.client\nimport io\nimport json\nimport math\nfrom urllib.parse import urlsplit\nMAX_WIRE_BYTES = 150 * 1024 * 1024\nMAX_JSON_BYTES = 250 * 1024 * 1024\n\nclass HTTPError(RuntimeError):\n\n    def __init__(self, status, url, retry_after=None):\n        self.status = status\n        self.url = url\n        self.retry_after = retry_after\n        super().__init__(f'HTTP {status}: {url}; Retry-After={retry_after!r}; stopped without retry')\n\ndef _unique_object(pairs):\n    result = {}\n    for key, value in pairs:\n        if key in result:\n            raise ValueError(f'Duplicate JSON key: {key!r}')\n        result[key] = value\n    return result\n\ndef _invalid_constant(value):\n    raise ValueError(f'Non-finite JSON number: {value}')\n\ndef _finite_float(value):\n    result = float(value)\n    if not math.isfinite(result):\n        raise ValueError(f'Non-finite JSON number: {value}')\n    return result\n\ndef decode_json(wire, encoding=None):\n    \"\"\"Recognize stored gzip by magic; validate an explicit HTTP encoding too.\"\"\"\n    if len(wire) > MAX_WIRE_BYTES:\n        raise ValueError('Wire response exceeds size limit')\n    encoding = (encoding or '').strip().lower()\n    if encoding not in ('', 'identity', 'gzip'):\n        raise ValueError(f'Unsupported Content-Encoding: {encoding}')\n    compressed = wire.startswith(b'\\x1f\\x8b')\n    if encoding == 'gzip' and (not compressed):\n        raise ValueError('Content-Encoding gzip without gzip body')\n    if compressed:\n        with gzip.GzipFile(fileobj=io.BytesIO(wire)) as stream:\n            decoded = stream.read(MAX_JSON_BYTES + 1)\n    else:\n        decoded = wire\n    if len(decoded) > MAX_JSON_BYTES:\n        raise ValueError('Decoded response exceeds size limit')\n    return json.loads(decoded.decode('utf-8'), object_pairs_hook=_unique_object, parse_constant=_invalid_constant, parse_float=_finite_float)\n\ndef fetch_json(url, timeout=90):\n    \"\"\"One GET, verified TLS, no redirect or automatic rate-limit retry.\"\"\"\n    parts = urlsplit(url)\n    if parts.scheme != 'https' or not parts.hostname or parts.username or parts.password or parts.fragment:\n        raise ValueError('Expected HTTPS URL without credentials or fragment')\n    connection = http.client.HTTPSConnection(parts.hostname, parts.port, timeout=timeout)\n    started = datetime.now(timezone.utc).isoformat()\n    try:\n        path = parts.path or '/'\n        if parts.query:\n            path += '?' + parts.query\n        connection.request('GET', path, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json', 'Accept-Encoding': 'gzip'})\n        response = connection.getresponse()\n        if response.status != 200:\n            raise HTTPError(response.status, url, response.getheader('Retry-After'))\n        length = response.getheader('Content-Length')\n        if length is not None and (not length.isdecimal() or int(length) > MAX_WIRE_BYTES):\n            raise ValueError('Invalid or excessive Content-Length')\n        wire = response.read(MAX_WIRE_BYTES + 1)\n        if len(wire) > MAX_WIRE_BYTES:\n            raise ValueError('Wire response exceeds size limit')\n        if length is not None and len(wire) != int(length):\n            raise ValueError('Content-Length does not match received body')\n        encoding = response.getheader('Content-Encoding')\n        payload = decode_json(wire, encoding)\n        allowed = ('Content-Type', 'Content-Encoding', 'Content-Length', 'Date', 'ETag', 'Last-Modified')\n        metadata = {'url': url, 'http_status': response.status, 'requested_at_utc': started, 'observed_at_utc': datetime.now(timezone.utc).isoformat(), 'wire_bytes': len(wire), 'wire_sha256': hashlib.sha256(wire).hexdigest(), 'headers': {key.lower(): response.getheader(key) for key in allowed if response.getheader(key) is not None}}\n        return (payload, metadata, wire)\n    finally:\n        connection.close()\n'Validate the current-price envelope without discarding raw source fields.'\nfrom datetime import datetime, timezone\nimport math\nMARKETS = ('steam', 'skinport', 'buff', 'youpin', 'csfloat')\nPRICE_FIELDS = ('ask', 'bid', 'highest_bid', 'median', 'mean', 'max_ask', 'suggested_price', 'base_price')\n\ndef utc_timestamp(value):\n    \"\"\"Parse an explicit timezone; source strings themselves remain unchanged.\"\"\"\n    if not isinstance(value, str):\n        raise ValueError('Expected an ISO timestamp string')\n    try:\n        parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))\n    except ValueError as exc:\n        raise ValueError(f'Invalid ISO timestamp: {value!r}') from exc\n    if parsed.tzinfo is None:\n        raise ValueError('Timestamp must have a timezone')\n    return parsed.astimezone(timezone.utc)\n\ndef validate_bulk(payload):\n    if not isinstance(payload, dict) or not isinstance(payload.get('data'), dict):\n        raise ValueError('Expected a bulk envelope with a data object')\n    data, count = (payload['data'], payload.get('count'))\n    if type(count) is not int or count <= 0 or count != len(data):\n        raise ValueError('Bulk count must match a nonempty data object')\n    utc_timestamp(payload.get('updated_at'))\n    counts = dict.fromkeys(MARKETS, 0)\n    for name, row in data.items():\n        if not isinstance(name, str) or not name.strip() or (not isinstance(row, dict)):\n            raise ValueError('Expected nonempty item names and item objects')\n        if row.get('updated_at') is not None:\n            utc_timestamp(row['updated_at'])\n        for market in MARKETS:\n            quote = row.get(market)\n            if quote is None:\n                continue\n            if not isinstance(quote, dict):\n                raise ValueError(f'{name}: {market} must be an object or null')\n            counts[market] += 1\n            if quote.get('updated_at') is not None:\n                utc_timestamp(quote['updated_at'])\n            for field in PRICE_FIELDS:\n                value = quote.get(field)\n                if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or (not math.isfinite(value))):\n                    raise ValueError(f'{name}: {market}.{field} must be finite numeric or null')\n    return {'count': count, 'source_updated_at': payload['updated_at'], 'market_objects': counts}\n'Collect one immutable local Bronze price batch, or replay a saved response.'\nimport argparse\nfrom datetime import datetime, timezone\nimport gzip\nimport hashlib\nimport json\nfrom pathlib import Path\nimport shutil\nimport tempfile\n\ndef digest(body):\n    return hashlib.sha256(body).hexdigest()\n\ndef verify_batch(path, source_url=None):\n    path = Path(path)\n    manifest = json.loads((path / 'manifest.json').read_text(encoding='utf-8'))\n    body = (path / 'prices.json.gz').read_bytes()\n    version = manifest.get('schema_version')\n    if version not in (1, 2) or manifest.get('stored_sha256') != digest(body) or manifest.get('stored_bytes') != len(body):\n        raise ValueError('Existing Bronze batch integrity check failed')\n    if source_url is not None and manifest.get('source_url') != source_url:\n        raise ValueError('Existing hourly batch belongs to a different source')\n    if not body.startswith(b'\\x1f\\x8b'):\n        raise ValueError('Bronze body must be gzip')\n    summary = validate_bulk(decode_json(body))\n    if summary != manifest.get('validation'):\n        raise ValueError('Bronze validation summary differs from manifest')\n    mode = manifest.get('mode')\n    if mode not in ('live', 'replay') or 'observed_at' not in manifest:\n        raise ValueError('Invalid Bronze mode or missing observation provenance')\n    recorded = utc_timestamp(manifest.get('recorded_at'))\n    observed = utc_timestamp(manifest['observed_at']) if manifest['observed_at'] is not None else None\n    if mode == 'live' and observed is None:\n        raise ValueError('Live batch requires an observation timestamp')\n    if not isinstance(manifest.get('source_url'), str) or not manifest['source_url']:\n        raise ValueError('Missing source URL')\n    wire_digest = manifest.get('wire_sha256')\n    if not isinstance(wire_digest, str) or len(wire_digest) != 64 or type(manifest.get('wire_bytes')) is not int or (manifest['wire_bytes'] <= 0):\n        raise ValueError('Missing wire integrity provenance')\n    response = manifest.get('http')\n    if response is not None:\n        if not isinstance(response, dict):\n            raise ValueError('HTTP provenance must be an object')\n        for field in ('wire_sha256', 'wire_bytes'):\n            if field in response and response[field] != manifest[field]:\n                raise ValueError('HTTP and manifest wire provenance differ')\n    if version == 2:\n        started = utc_timestamp(manifest.get('collection_started_at'))\n        expected_hour = started if mode == 'live' else observed\n        expected_hour = expected_hour.strftime('%Y%m%dT%H0000Z') if expected_hour else None\n        if manifest.get('collection_hour') != expected_hour:\n            raise ValueError('Collection hour differs from its provenance')\n        if recorded < started:\n            raise ValueError('Recorded time precedes collection start')\n        if mode == 'live':\n            if observed < started or recorded < observed:\n                raise ValueError('Invalid live receipt timestamp ordering')\n            if response and 'observed_at_utc' in response and (utc_timestamp(response['observed_at_utc']) != observed):\n                raise ValueError('HTTP receipt differs from observation time')\n    return manifest\n\"Hourly Lambda Bronze collection with immutable S3 publication and recovery.\\n\\nOnly a manifest marks a published batch. The raw object's metadata retains the\\nexact manifest so a retry can finish a raw-only batch without refetching prices.\\nDisable Lambda/EventBridge automatic retries; this worker never retries HTTP 429.\\n\"\nimport base64\nfrom datetime import datetime, timezone\nimport gzip\nimport io\nimport json\nimport os\nfrom pathlib import Path\nimport tempfile\nSOURCE_URL = 'https://api.openskin.dev/v1/prices/all'\nMAX_MANIFEST_BYTES = 65536\nMANIFEST_METADATA = 'bronze-manifest'\n\ndef _json(value):\n    return json.dumps(value, ensure_ascii=True, separators=(',', ':'), sort_keys=True).encode()\n\ndef _code(exc):\n    return str(getattr(exc, 'response', {}).get('Error', {}).get('Code', ''))\n\ndef _get(s3, bucket, key, maximum):\n    try:\n        result = s3.get_object(Bucket=bucket, Key=key)\n    except Exception as exc:\n        if _code(exc) in ('NoSuchKey', '404', 'NotFound'):\n            return None\n        raise\n    stream = result['Body']\n    try:\n        body = stream.read(maximum + 1)\n    finally:\n        stream.close()\n    if len(body) > maximum or result.get('ContentLength', len(body)) != len(body):\n        raise ValueError('S3 object size is invalid')\n    return (body, result.get('Metadata', {}))\n\ndef _metadata(manifest):\n    encoded = base64.b64encode(gzip.compress(_json(manifest), mtime=0)).decode('ascii')\n    if len(encoded) + len(MANIFEST_METADATA) > 1900:\n        raise ValueError('Bronze manifest exceeds raw metadata safety limit')\n    return {MANIFEST_METADATA: encoded}\n\ndef _manifest_from_metadata(metadata):\n    encoded = metadata.get(MANIFEST_METADATA)\n    if not isinstance(encoded, str) or len(encoded) > 1900:\n        raise ValueError('Raw object lacks bounded recovery provenance')\n    compressed = base64.b64decode(encoded, validate=True)\n    with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as stream:\n        decoded = stream.read(MAX_MANIFEST_BYTES + 1)\n    if len(decoded) > MAX_MANIFEST_BYTES:\n        raise ValueError('Recovery provenance exceeds safety limit')\n    return json.loads(decoded)\n\ndef _verify(raw, manifest, hour):\n    if manifest.get('schema_version') != 2 or manifest.get('mode') != 'live' or manifest.get('collection_hour') != hour:\n        raise ValueError('Unexpected S3 batch identity')\n    with tempfile.TemporaryDirectory(prefix='openskin-verify-') as folder:\n        directory = Path(folder)\n        (directory / 'prices.json.gz').write_bytes(raw)\n        (directory / 'manifest.json').write_bytes(_json(manifest))\n        verify_batch(directory, SOURCE_URL)\n\ndef _publish_manifest(s3, bucket, key, manifest):\n    encoded = _json(manifest)\n    try:\n        s3.put_object(Bucket=bucket, Key=key, Body=encoded, ContentType='application/json', IfNoneMatch='*')\n    except Exception as exc:\n        if _code(exc) not in ('PreconditionFailed', '412', 'ConditionalRequestConflict', '409'):\n            raise\n        winner = _get(s3, bucket, key, MAX_MANIFEST_BYTES)\n        if winner is None or json.loads(winner[0]) != manifest:\n            raise ValueError('Concurrent manifest differs from immutable raw provenance') from exc\n\ndef collect_s3(s3, bucket, event=None, now=None, fetcher=None):\n    \"\"\"One invocation; recover an existing scheduled slot, never backdate new data.\"\"\"\n    if not isinstance(bucket, str) or not bucket.strip():\n        raise ValueError('BRONZE_BUCKET is required')\n    started = now or datetime.now(timezone.utc)\n    if started.tzinfo is None:\n        raise ValueError('Invocation start must have a timezone')\n    started = started.astimezone(timezone.utc)\n    scheduled = utc_timestamp(event['time']) if event and 'time' in event else started\n    hour = scheduled.strftime('%Y%m%dT%H0000Z')\n    prefix = f'openskin/prices/{hour}/'\n    manifest_key, raw_key = (prefix + 'manifest.json', prefix + 'prices.json.gz')\n    published = _get(s3, bucket, manifest_key, MAX_MANIFEST_BYTES)\n    existing = _get(s3, bucket, raw_key, MAX_WIRE_BYTES)\n    if published is not None and existing is None:\n        raise ValueError('Published manifest has no immutable raw object')\n    skipped, recovered = (published is not None, False)\n    if existing is not None:\n        stored, metadata = existing\n        manifest = _manifest_from_metadata(metadata)\n        _verify(stored, manifest, hour)\n        if published is not None:\n            if json.loads(published[0]) != manifest:\n                raise ValueError('Published manifest differs from raw recovery provenance')\n        else:\n            _publish_manifest(s3, bucket, manifest_key, manifest)\n            recovered = True\n    else:\n        if hour != started.strftime('%Y%m%dT%H0000Z'):\n            raise ValueError('Cannot fetch a current price snapshot for a missing historical slot')\n        payload, response, wire = (fetcher or fetch_json)(SOURCE_URL)\n        summary = validate_bulk(payload)\n        del payload\n        observed = utc_timestamp(response['observed_at_utc'])\n        stored = wire if wire.startswith(b'\\x1f\\x8b') else gzip.compress(wire, mtime=0)\n        http = {key: response[key] for key in ('url', 'http_status', 'requested_at_utc', 'observed_at_utc', 'wire_bytes', 'wire_sha256') if key in response}\n        manifest = {'schema_version': 2, 'source_url': SOURCE_URL, 'mode': 'live', 'collection_started_at': started.isoformat(), 'collection_hour': hour, 'observed_at': observed.isoformat(), 'recorded_at': datetime.now(timezone.utc).isoformat(), 'input_path': None, 'wire_sha256': digest(wire), 'wire_bytes': len(wire), 'stored_sha256': digest(stored), 'stored_bytes': len(stored), 'validation': summary, 'http': http}\n        _verify(stored, manifest, hour)\n        try:\n            s3.put_object(Bucket=bucket, Key=raw_key, Body=stored, ContentType='application/gzip', Metadata=_metadata(manifest), IfNoneMatch='*')\n        except Exception as exc:\n            if _code(exc) not in ('PreconditionFailed', '412', 'ConditionalRequestConflict', '409'):\n                raise\n            winner = _get(s3, bucket, raw_key, MAX_WIRE_BYTES)\n            if winner is None:\n                raise ValueError('Concurrent raw write has no recoverable winner') from exc\n            stored, metadata = winner\n            manifest = _manifest_from_metadata(metadata)\n            _verify(stored, manifest, hour)\n            recovered = True\n        _publish_manifest(s3, bucket, manifest_key, manifest)\n    return {'hour': hour, 'items': manifest['validation']['count'], 'skipped': skipped, 'recovered': recovered}\n\ndef run_scheduled(s3, bucket, event):\n    key = 'openskin/control/rate-limited.json'\n    if _get(s3, bucket, key, 4096) is not None:\n        raise RuntimeError('Collection paused after HTTP 429. Review the control marker.')\n    try:\n        return collect_s3(s3, bucket, event)\n    except HTTPError as exc:\n        if exc.status == 429:\n            marker = {'at': datetime.now(timezone.utc).isoformat(), 'retry_after': exc.retry_after}\n            s3.put_object(Bucket=bucket, Key=key, Body=_json(marker), ContentType='application/json', IfNoneMatch='*')\n        raise\n\ndef handler(event, context):\n    import boto3\n    from botocore.config import Config\n    s3 = boto3.client('s3', config=Config(retries={'total_max_attempts': 1}))\n    result = run_scheduled(s3, os.environ['BRONZE_BUCKET'], event)\n    print(json.dumps(result, sort_keys=True))\n    return result\n"
+        }
+      }
+    },
+    "NoRetry": {
+      "Type": "AWS::Lambda::EventInvokeConfig",
+      "Properties": {
+        "FunctionName": {
+          "Ref": "Collector"
+        },
+        "Qualifier": "$LATEST",
+        "MaximumRetryAttempts": 0,
+        "MaximumEventAgeInSeconds": 300
+      }
+    },
+    "Clock": {
+      "Type": "AWS::Scheduler::ScheduleGroup"
+    },
+    "InvokeRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "scheduler.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  },
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
+                      "Clock",
+                      "Arn"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "PilotResources",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "lambda:InvokeFunction",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Collector",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Hourly": {
+      "Type": "AWS::Scheduler::Schedule",
+      "Properties": {
+        "GroupName": {
+          "Ref": "Clock"
+        },
+        "State": {
+          "Ref": "CollectionState"
+        },
+        "ScheduleExpression": "rate(1 hour)",
+        "EndDate": {
+          "Ref": "EndUtc"
+        },
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "Target": {
+          "Arn": {
+            "Fn::GetAtt": [
+              "Collector",
+              "Arn"
+            ]
+          },
+          "RoleArn": {
+            "Fn::GetAtt": [
+              "InvokeRole",
+              "Arn"
+            ]
+          },
+          "Input": "{\"time\": \"<aws.scheduler.scheduled-time>\"}",
+          "RetryPolicy": {
+            "MaximumRetryAttempts": 0,
+            "MaximumEventAgeInSeconds": 300
+          }
+        }
+      },
+      "DependsOn": [
+        "NoRetry",
+        "EnforceWrites",
+        "SuccessMetric"
+      ]
+    },
+    "Alerts": {
+      "Type": "AWS::SNS::Topic",
+      "Properties": {
+        "DisplayName": "CS2 V1",
+        "Subscription": [
+          {
+            "Protocol": "email",
+            "Endpoint": {
+              "Ref": "AlertEmail"
+            }
+          }
+        ]
+      }
+    },
+    "AlertsPolicy": {
+      "Type": "AWS::SNS::TopicPolicy",
+      "Properties": {
+        "Topics": [
+          {
+            "Ref": "Alerts"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudwatch.amazonaws.com"
+              },
+              "Action": "sns:Publish",
+              "Resource": {
+                "Ref": "Alerts"
+              },
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-*"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "SuccessMetric": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "HourlyLogs"
+        },
+        "FilterPattern": "{ $.items > 0 }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": {
+              "Ref": "AWS::StackName"
+            },
+            "MetricName": "Published",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "Failure": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "${AWS::StackName}-failure"
+        },
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ],
+        "Namespace": "AWS/Lambda",
+        "MetricName": "Errors",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "Collector"
+            }
+          }
+        ],
+        "Period": 300,
+        "Statistic": "Sum",
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "Missing": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "${AWS::StackName}-missing"
+        },
+        "AlarmActions": [
+          {
+            "Ref": "Alerts"
+          }
+        ],
+        "Namespace": {
+          "Ref": "AWS::StackName"
+        },
+        "MetricName": "Published",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Threshold": 1,
+        "ComparisonOperator": "LessThanThreshold",
+        "EvaluationPeriods": 18,
+        "TreatMissingData": "breaching"
+      }
+    }
+  },
+  "Outputs": {
+    "Bucket": {
+      "Value": {
+        "Ref": "Bronze"
+      }
+    },
+    "Function": {
+      "Value": {
+        "Ref": "Collector"
+      }
+    },
+    "AlertTopic": {
+      "Value": {
+        "Ref": "Alerts"
+      }
+    }
+  }
+}

@@ -6,14 +6,27 @@ Last verified: 2026-12-27 (UTC).
 
 V1 — Local ingestion and staging preparation. Bronze collection, complete catalog
 pagination, offline replay and JSONL staging are implemented and verified.
-PostgreSQL, dbt, Airflow, cloud scheduling/storage, dashboard and AI serving are
-not implemented. No AWS resources were created or deployed.
+AWS pilot deployment is in progress. The budget stack reached CREATE_COMPLETE.
+Cloud collection and analytics require separate live checks.
 
 The eight handoff files were absent in the actual clean workspace at
 fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuilding
 them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
+
+- Initial deployment in us-east-1. CloudFormation created the account-wide
+  $50 monthly budget before credits and tax. Actual thresholds are 50%, 80%
+  and 100%, with a forecast threshold at 100%. Alerts do not cap spend.
+  CloudShell initialization reported account verification pending. The
+  CloudFormation console accepted the budget template independently.
+- Added reproducible budget and Bronze templates with the tested collector
+  embedded in Lambda. Offline checks cover conditional S3 writes, raw-only
+  recovery, replay, template parity and a persistent stop after HTTP 429.
+- Built and tested the [hourly Lambda template](infra/cs2-bronze.json)
+  with S3 conditional writes, manifest recovery, duplicate protection and
+  a persistent pause on HTTP 429. Refresh both templates with
+  `python infra/build_bronze.py`. The deployment email is supplied privately.
 
 - Selected a [07:00–19:00 analytics pilot](docs/AWS_COST_ESTIMATE.md)
   at UTC−07:00, with hourly independent ingestion planned 24 hours a day.
@@ -24,8 +37,7 @@ them. Existing committed code and historical raw files were retained.
 - Added a [disabled EC2 schedule template](infra/ec2-hours.json) with an
   explicit trial interval and one existing host as its target. Checked
   resource property names and required fields against the us-east-1
-  CloudFormation specification 275.0.0. No stack was deployed. No budget
-  alerts, instance schedules, AWS resources or account changes were made.
+  CloudFormation specification 275.0.0. That initial review was offline.
 - Tested [local overnight catch-up](docs/LOCAL_INGESTION.md#overnight-catch-up)
   on one real payload in 12 simulated slots. Staged 2,820,240 rows in 66.22
   seconds. Rechecked and skipped 12 batches in 22.92 seconds. The separate
@@ -115,7 +127,7 @@ remain local and must not be uploaded to GitHub.
 - Test database size with indexes, bounded staging, backup growth, live query
   load, failure recovery and hourly catch-up. Price initial backfill and
   measure model usage. Use $50 before credits as the monthly review point.
-  A modest overrun is acceptable for planning. Deployment remains paused.
-  Do not incur paid costs or deploy AWS without approval.
+  A modest overrun is acceptable for planning. The V1 pilot is authorized.
+  Keep local dependencies unchanged. Install project dependencies only on AWS.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). V2/V3 have not started.
