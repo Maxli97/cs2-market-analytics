@@ -72,7 +72,10 @@ The target design was aligned with the revised
 - [x] Cross-market spreads, lowest-price and price-movement rankings
 - [x] Bilingual charts, filters and ranked-item navigation
 - [x] Research tools, [private MCP reader](docs/MCP.md) and in-session threshold alerts
-- [ ] PostgreSQL query/index optimization and additional validation
+- [x] Bounded PostgreSQL queries, verified index plans and ranked-result checks
+
+The private deployment passed [host acceptance](STATUS.md) on 2026-12-29.
+Alerts require a connected tab. External notifications are disabled.
 
 ### V3 — Predictive Analytics & Market Intelligence
 

@@ -6,9 +6,10 @@ Last verified: 2026-12-29 (UTC).
 
 V1 pilot functional acceptance passed on 2026-12-29. The AWS trial remains
 active on its original schedule. Two overnight cycles, the full provider
-  import, opt-in OpenAI answers with citations, AI session controls and
-the host alarm email path passed. Bedrock remains disabled. V2 is in
-acceptance and V3 has not started. See [operational follow-up](#operational-follow-up) for
+import, opt-in OpenAI answers with citations, AI session controls and
+the host alarm email path passed. Bedrock remains disabled. The private V2
+release passed functional acceptance on the same host. V3 has not started.
+See [operational follow-up](#operational-follow-up) for
 the limits of this acceptance.
 
 The eight handoff files were absent in the actual clean workspace at
@@ -17,16 +18,40 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### V2 private candidate, 2026-12-29
+### V2 private release, 2026-12-29
 
 - Added daily trends, moving averages, volatility, ranked live spreads and
   historical changes with per-item drill-down. The bilingual dashboard uses
   separate provider and observed calendars. See [metric definitions](docs/ANALYTICS.md).
 - Added three bounded research tools, a [private stdio reader](docs/MCP.md)
   and session-scoped in-app price alerts. AI approval is unchanged.
-- All 244 offline tests passed. Python compilation passed. Database plans,
-  ranking times and Streamlit interactions still require host acceptance.
-  No resource, connectivity or model change is included.
+- All 244 offline tests and Python compilation passed. In an isolated release
+  directory, the restricted dashboard user passed 37 V2 unit tests, both
+  Streamlit suites, reader smoke checks and all four MCP tools. Verified
+  bilingual controls, chart filters, ranked-item selection, transient alert
+  creation, manual checking, removal and session-level AI approval isolation.
+- Each global query returned 20 rows. Recomputed the first two results of
+  each from separate quote or snapshot reads. All matched. Timings for
+  one sequential run, including connection and role checks, were 1.817 s
+  for lowest ask, 1.691 s for spread, 0.993 s for gainers and 0.923 s for
+  losers. Plans used existing indexes including history_item_market and
+  ingestion_batch_observed for live queries and run_pkey for snapshot
+  selection. Kept the five-second statement timeout and existing indexes.
+  This measures a single user, not concurrent capacity.
+- Backed up the previous application files and installed the selected
+  dashboard, guide and test files from `3148e76`. SHA-256 matched before
+  and after installation. Restarted only Streamlit. The dashboard health
+  endpoint, scheduler, SQL and retrieval checks passed. The V2 suite also
+  passed in the installed directory. Verified a rendered trend chart and a
+  live ranking through the existing private browser connection. The service
+  still listens on loopback. No AWS resource or access change.
+- The current OpenSkin import ends 2026-12-28 UTC. A reference item had
+  142 positive points across 150 possible provider dates and markets.
+  Observed history for that item covered just two closed UTC dates across
+  five markets, including one partial day. Unavailable metrics stay blank.
+  Scheduled alert behavior and model routing were tested with doubles.
+  No five-minute wall-clock alert test, external alert or paid model request
+  was performed. Streamlit still logs a non-blocking width deprecation.
 
 ### Windows desktop launcher, 2026-12-29
 
