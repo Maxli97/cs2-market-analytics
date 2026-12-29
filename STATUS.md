@@ -17,6 +17,18 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Private desktop access, 2026-12-29
+
+- Verified the live Streamlit dashboard in Chrome through an AWS Session
+  Manager port-forward bound to desktop loopback only. Used temporary
+  signed AWS client tools. No project dependencies were installed locally.
+  Cleared the temporary CLI sign-in cache after the tunnel connected.
+- Approved one browser session. The search page showed 47,004 variants
+  and 48 publications. The selected item had 240 hourly rows, daily
+  statistics and the Nov 29–Dec 28 provider revision. The optional AI
+  control was available and unchecked. No inference request was submitted
+  during this check. The service remains private and session-gated.
+
 ### V1 acceptance checks, 2026-12-29
 
 - A live Streamlit AppTest used temporary session approval, the deployed
@@ -217,9 +229,9 @@ them. Existing committed code and historical raw files were retained.
 | Evidence | The docs button rendered SQL and local documentation evidence. 146,533 of 235,020 observations supplied source times. No source threshold is verified, so zero asks qualified for fresh-price comparison. |
 | Inference | Bedrock returned a corporate-customer verification requirement. Disabled `BEDROCK_MODEL_ID` in the live dashboard environment, restarted the service and verified the option is disabled. No support case was submitted. The original stack still has a model parameter. Keep it empty on any rebuild until access is confirmed. |
 
-The [host runbook](infra/host/README.md) describes private forwarding. SSM
-terminal access was exercised, but desktop port forwarding was not. No
-local packages were installed. The [capacity calculation](docs/AWS_COST_ESTIMATE.md)
+The [host runbook](infra/host/README.md) describes private forwarding.
+The initial trial verified SSM terminal access. Desktop forwarding passed
+on Dec 29. The [capacity calculation](docs/AWS_COST_ESTIMATE.md)
 supports a first month at the initial rate. Two months need a storage review.
 
 ### Deployment and collection evidence
@@ -350,8 +362,8 @@ remain local and must not be uploaded to GitHub.
   Do not change the account plan or add a paid provider without approval.
 - Verify fees and execution terms before interpreting asks as trade prices.
   Collection success alone cannot make an old source quote fresh.
-- Desktop SSM port forwarding, a multi-week load test and a full host backup
-  restore have not been performed. A project alert was received. The pilot
+- A multi-week load test and a full host backup restore have not been
+  performed. A project alert was received. The pilot
   did not deliberately stop collection for 90 minutes or cross billing thresholds.
 - The host alert drill exercised the log, metric, alarm, email and automatic
   recovery. Retry exhaustion and real provider faults were not forced in
