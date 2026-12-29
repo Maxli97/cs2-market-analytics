@@ -17,14 +17,18 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### Bilingual dashboard candidate, 2026-12-29
+### Bilingual dashboard, 2026-12-29
 
 - Added Simplified Chinese and English interface choices, localized SQL
   evidence and a Chinese query guide. All 191 offline tests passed.
 - Matched 46,959 of 47,004 original catalog names against paired game
   localization tokens in a fixed [CS2 game-file export](https://github.com/ByMykel/counter-strike-file-tracker/tree/0a234f78bb1c201aa8505222343f4320a9086216).
   No translation service was used. Keep the remaining 45 original labels
-  and retain every canonical English identifier. Host verification pending.
+  and retain every canonical English identifier. Production catalog coverage
+  matched the local result. The host test verified Chinese and English search,
+  language switching, stable selections, time windows, question text, SQL
+  evidence, Chinese documentation and session isolation without inference.
+  Added a dark theme to keep labels readable on a light desktop.
 
 ### Private desktop access, 2026-12-29
 

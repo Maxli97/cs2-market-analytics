@@ -24,23 +24,20 @@ def t(zh, en):
 
 
 st.set_page_config(page_title=t("OpenSkin 市场观察", "OpenSkin Observatory"), page_icon="◈", layout="wide")
-st.sidebar.radio("语言 / Language", ["简体中文", "English"], key="ui_language", horizontal=True)
-session_request = require_access(st, lang)
-
-
-def verify_access():
-    if not active(session_request):
-        reset_session(st)
-
-
-tools = ReadOnlyTools(access_check=verify_access)
 st.markdown("""<style>
 html, body, [class*="css"], .stApp {font-family:'Segoe UI','Microsoft YaHei','PingFang SC',Arial,sans-serif;}
 .stApp {background:radial-gradient(ellipse at 85% 0%,#15302f 0%,#10171f 40%,#0b1119 80%);color:#e4edf5;}
-.block-container{padding-top:2.4rem;max-width:1480px;}
+[data-testid="stAppDeployButton"],[data-testid="stMainMenu"]{display:none;}
+[data-testid="stHeader"]{background:transparent;height:2.6rem;}
+.block-container{padding-top:3.2rem;max-width:1480px;}
 [data-testid="stSidebar"]{background:#0b1119;border-right:1px solid #233240;}
-h1{letter-spacing:-1.5px;font-weight:700!important;}
-h2,h3{letter-spacing:-.4px;}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+[data-testid="stWidgetLabel"],[data-testid="stWidgetLabel"] p,
+[data-testid="stRadio"] label p,.stTabs [role="tab"]{color:#d4e0ed;}
+[data-testid="stCaptionContainer"] p{color:#aabed1;}
+[data-testid="stSidebar"] hr,.block-container hr{margin:0.6rem 0;border-color:#2b3d4c;}
+h1{letter-spacing:-.6px;font-weight:700!important;}
+h2,h3{letter-spacing:0;}
 [data-testid="stMetricValue"]{font-size:1.8rem;color:#7ee6c0;}
 [data-testid="stMetricLabel"]{color:#94a8b9;}
 [data-testid="stVerticalBlockBorderWrapper"]>div{border-color:#283642!important;border-radius:16px!important;}
@@ -51,6 +48,17 @@ h2,h3{letter-spacing:-.4px;}
 .stTabs [aria-selected="true"]{color:#7ee6c0!important;}
 footer{visibility:hidden;}
 </style>""", unsafe_allow_html=True)
+
+st.sidebar.radio("语言 / Language", ["简体中文", "English"], key="ui_language", horizontal=True)
+session_request = require_access(st, lang)
+
+
+def verify_access():
+    if not active(session_request):
+        reset_session(st)
+
+
+tools = ReadOnlyTools(access_check=verify_access)
 
 
 def clock(value):
@@ -103,7 +111,7 @@ with st.sidebar:
     st.caption(t("CS2 市场行情分析", "CS2 MARKET INTELLIGENCE"))
     st.divider()
     st.markdown(t("**查询范围**", "**Research workspace**"))
-    st.caption(t("五个交易市场 · 完整商品版本 · 可追溯的采集记录",
+    st.caption(t("五个交易市场 · 全部饰品变体 · 可追溯的采集记录",
                  "Five marketplaces · Full item variants · Auditable observations"))
     st.divider()
     st.markdown(t("**数据说明**", "**Data principles**"))
@@ -129,7 +137,7 @@ except Exception:
     st.stop()
 
 a, b, c = st.columns([1, 1, 2])
-a.metric(t("已跟踪商品版本", "TRACKED ITEM VARIANTS"), f"{health.get('item_count', 0):,}")
+a.metric(t("已跟踪饰品变体", "TRACKED ITEM VARIANTS"), f"{health.get('item_count', 0):,}")
 b.metric(t("已发布批次", "PUBLISHED BATCHES"), f"{health.get('published_batches', 0):,}")
 c.metric(t("最近采集时间", "LATEST COLLECTION"), clock(health.get("last_observed_at")))
 st.divider()
@@ -177,7 +185,7 @@ if not names:
 
 if previous not in names:
     state["item_variant"] = names[0]
-selected = st.selectbox(t("商品版本", "Item variant"), names, key="item_variant",
+selected = st.selectbox(t("饰品变体", "Item variant"), names, key="item_variant",
                         format_func=lambda name: item_label(name, lang))
 selected_label = item_label(selected, lang)
 try:
