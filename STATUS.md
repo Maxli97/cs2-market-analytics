@@ -4,11 +4,12 @@ Last verified: 2026-12-29 (UTC).
 
 ## Current phase
 
-V1 — The AWS pilot is in progress. The budget, hourly ingest and analytics
-stacks reached CREATE_COMPLETE in us-east-1. The first scheduled cloud batch,
-database publication, two DAG runs and private dashboard checks passed.
-Two overnight cycles passed. The private dashboard now supports opt-in OpenAI
-tool selection. Bedrock remains disabled. V1 acceptance remains open.
+V1 pilot functional acceptance passed on 2026-12-29. The AWS trial remains
+active on its original schedule. Two overnight cycles, the full provider
+import, opt-in OpenAI answers with citations, private session controls and
+the host alarm email path passed. Bedrock remains disabled. V2 and V3
+have not started. See [operational follow-up](#operational-follow-up) for
+the limits of this acceptance.
 
 The eight handoff files were absent in the actual clean workspace at
 fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuilding
@@ -22,12 +23,14 @@ them. Existing committed code and historical raw files were retained.
   project model and production read-only SQL. It selected `latest_prices`
   and cited the retrieved `docs/FRESHNESS.md` and `docs/DATA_MODEL.md`.
   Manual review confirmed the two query-time clocks and missing-ask rules.
-  The first excerpts omitted the age table. A candidate change groups
-  short Markdown sections and rejects references to unprovided files.
+  The first excerpts omitted the age table. The deployed retrieval change
+  groups short Markdown sections and rejects unprovided Markdown paths.
 - A single marked host log event at 21:07:09 UTC reached the project
   subscriber at 21:08:36 via the CloudWatch host alarm and SNS. The
   budget recipient was verified for all four notifications. No collection
-  or ETL process was stopped. No budget threshold was changed.
+  or ETL process was stopped. No budget threshold was changed. CloudWatch
+  automatically returned to OK at 21:23:36. All four alarms were OK after
+  the next collection. This was an injected log signal, not an actual outage.
 - Release `95f2fa3` passed host validation. A second live documentation
   check correctly cited the supplied policy and explained the 7-hour Steam,
   70-minute Skinport and two-hour receipt limits, inclusive expiration and
@@ -38,13 +41,24 @@ them. Existing committed code and historical raw files were retained.
   totals or the latest missing ask. The outer transaction rolled back.
   Zero live batches are old enough to remove. Dec 28 is the first complete
   UTC day and cannot qualify before Jan 28, 2027 at 00:00 UTC.
-- All 47 hourly batches had test marks. All 25 scheduled hourly DAG runs
-  succeeded, as did the two manual DAG runs. The database reported zero
+- At the pre-update check all 47 hourly batches had test marks. All 25 scheduled
+  hourly DAG runs succeeded, as did the two manual DAG runs. The database reported zero
   deadlocks or invalid indexes. A small three-worker check completed 24
   bounded reads in 0.206 seconds with consistent counts. This single run
   does not establish a sustained load capacity.
-- Monitoring candidate passed the local suite. The generated ingestion
-  template differs only in the collector code. Deployment review pending.
+- Release `cbd0e4a` passed 172 offline tests. CloudFormation reported one
+  in-place code change to the collector and reached UPDATE_COMPLETE at
+  21:18:18 UTC. The first scheduled invocation at 21:42 collected 47,004
+  items in 6.66 seconds. HTTP fault paths were exercised with test doubles.
+- All three production DAGs parsed with the final failure callback. The
+  publication check passed in production and rejected the stale isolated
+  database, as intended. The scheduler stayed active during the update.
+- The 22:00 UTC scheduled task succeeded on attempt one in 49.3 seconds.
+  The new 21:00 slot contributed 235,020 rows. Both dbt models and all
+  ten tests passed. Each of the 48 UTC slots from Dec 27 22:00 through
+  Dec 29 21:00 had a nonempty S3 snapshot and manifest. All 48 slots
+  matched the tested ledger. Historical row counts and summed daily sample
+  counts agreed at 11,280,960. All 26 scheduled hourly runs succeeded.
 
 ### Project inference verification, 2026-12-29
 
@@ -323,11 +337,12 @@ remain local and must not be uploaded to GitHub.
   SQL-grounded AI/RAG in V1. Estimates 84/36/38 hours are planning assumptions,
   not recorded work.
 
-## Open issues and next task
+## Operational follow-up
 
 - Review [V1 operations](docs/V1_OPERATIONS.md) before the first live
   retention decision. No cleanup, expiration or resizing is active.
-  Verify correction recovery and obtain approval before live removal.
+  Confirm available backups and any open corrections, then obtain approval
+  before live removal. Recovery was tested with S3 and synthetic fixtures.
 - Continue monitoring hourly coverage and growth. Check actual charges and
   storage before any extension. End-of-trial schedules do not remove storage.
 - Keep Bedrock disabled while it requires account-owner verification.
@@ -335,10 +350,14 @@ remain local and must not be uploaded to GitHub.
   Do not change the account plan or add a paid provider without approval.
 - Verify fees and execution terms before interpreting asks as trade prices.
   Collection success alone cannot make an old source quote fresh.
-- Test failure notifications and recovery. Provider history is outside S3 replay.
-- Test database size with indexes, bounded staging, backup growth, live query
-  load, failure recovery and hourly catch-up. Recheck delayed charges and
-  measure model usage. The $50 gross budget sends alerts. Obtain confirmation
+- Desktop SSM port forwarding, a multi-week load test and a full host backup
+  restore have not been performed. A project alert was received. The pilot
+  did not deliberately stop collection for 90 minutes or cross billing thresholds.
+- The host alert drill exercised the log, metric, alarm, email and automatic
+  recovery. Retry exhaustion and real provider faults were not forced in
+  production. The post-build check requires a running Airflow scheduler.
+- Track storage and index growth, peak load, backups, delayed charges and
+  model usage. The $50 gross budget sends alerts. Obtain confirmation
   before adopting a configuration above the original $37.86–40.86 estimate
   for 31 days. The V1 pilot is authorized.
   Keep local dependencies unchanged. Install project dependencies only on AWS.

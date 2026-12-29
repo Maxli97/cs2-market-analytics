@@ -11,10 +11,9 @@ The project uses Python, the OpenSkin API, and AWS
 services to build an automated data pipeline for
 multi-market price comparison and historical analytics.
 
-The platform will collect market data hourly and provide
-insights into item prices, market trends, volatility,
-liquidity, and potential future price movements. Streamlit and an AI Agent/RAG
-interface will share bounded, read-only SQL tools over curated PostgreSQL data.
+The platform collects market data hourly. Streamlit and the optional AI
+assistant share bounded, read-only SQL tools over tested PostgreSQL data.
+Market analytics, liquidity and forecasting are later phases.
 
 This project is developed as a Data Engineering portfolio
 project, with a focus on reliable data pipelines, cloud
@@ -22,9 +21,10 @@ architecture, data modeling, and analytical processing.
 
 ## Project Status
 
-**Current Phase:** V1 — Data Ingestion & Basic Query
+**V1 — Data Ingestion & Basic Query** passed pilot functional acceptance
+on 2026-12-29.
 
-Two overnight cycles reconciled 45 hourly snapshots with no missing slots.
+The pilot reconciled 48 consecutive hourly snapshots across two overnight cycles.
 [PostgreSQL and dbt](warehouse/README.md), the hourly and replay DAGs, read-only
 Streamlit queries and local documentation retrieval passed pilot checks.
 Approved sessions can opt into [OpenAI tool selection](infra/host/README.md#project-inference).
@@ -59,7 +59,7 @@ The target design was aligned with the revised
 - [x] Shared read-only SQL tools with bounded queries
 - [x] Live AI tool selection, bounded SQL execution and local document retrieval
 - [x] Live verification of a cited documentation explanation
-- [ ] Local integration testing and approval-gated AWS deployment
+- [x] Offline tests, isolated integration tests and approved AWS pilot deployment
 
 ### V2 — Advanced Query & Market Analytics
 

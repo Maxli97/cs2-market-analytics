@@ -33,7 +33,8 @@ This roadmap does not authorize AWS deployment.
 - [x] Bounded SQL routing, documentation retrieval and simulated Bedrock tool selection.
 - [x] Verify live project model tool selection against SQL and simulate budget exhaustion.
 - [x] Verify a cited documentation explanation against a live eligible model.
-- [ ] Integration tests, failure/replay checks, deployment review and approval.
+- [x] Pilot integration, isolated failure/replay checks, authorized deployment
+  and post-update scheduled collection through publication.
 
 ### Proposal effort breakdown
 
@@ -52,16 +53,17 @@ This roadmap does not authorize AWS deployment.
 | Testing & Deployment | 6 |
 | **V1 total** | **84** |
 
-### Implementation sequence and unresolved choices
+### Pilot operating checks
 
-1. Verify local collection and catalog evidence in STATUS.md; maintain metadata/field mapping.
+1. Review the [acceptance evidence and operational limits](../STATUS.md).
+   Maintain the metadata and quote field mappings.
 2. Keep [query-time listing limits](FRESHNESS.md) distinct from execution
    prices and provider guarantees. Recheck thresholds if the cadence changes.
 3. Use the approved daytime host for integration checks. Keep local Python unchanged.
 4. Check overnight catch-up, duplicate replay, dbt gates and SQL results in the
    dashboard. Keep historical provider imports separate from snapshot recovery.
-5. Measure actual charges and disk growth before extending the pilot or changing
-   host size. Estimate historical imports separately.
+5. Recheck actual charges, disk growth and backup readiness before extending
+   the pilot, changing host size or considering any live data removal.
 
 Hourly collection must remain independent of long-running backfill/ETL.
 S3 is the Bronze replay source; staging/core/marts are PostgreSQL schemas/models.
