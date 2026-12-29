@@ -54,11 +54,11 @@ The target design was aligned with the revised
 - [x] Transactional incremental updates, daily samples and dbt serving checks
 - [x] Airflow hourly reconciliation and replay of saved S3 batches
 - [x] Data quality, source freshness and CloudWatch logs
-- [ ] Verify failure email delivery via SNS
+- [x] Verify host failure email delivery via SNS
 - [x] Streamlit item search, raw market observations and historical queries
 - [x] Shared read-only SQL tools with bounded queries
 - [x] Live AI tool selection, bounded SQL execution and local document retrieval
-- [ ] Live verification of a cited documentation explanation
+- [x] Live verification of a cited documentation explanation
 - [ ] Local integration testing and approval-gated AWS deployment
 
 ### V2 — Advanced Query & Market Analytics

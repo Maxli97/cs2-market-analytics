@@ -28,6 +28,23 @@ them. Existing committed code and historical raw files were retained.
   subscriber at 21:08:36 via the CloudWatch host alarm and SNS. The
   budget recipient was verified for all four notifications. No collection
   or ETL process was stopped. No budget threshold was changed.
+- Release `95f2fa3` passed host validation. A second live documentation
+  check correctly cited the supplied policy and explained the 7-hour Steam,
+  70-minute Skinport and two-hour receipt limits, inclusive expiration and
+  the two-market minimum. Deployed the retrieval and citation checks.
+- The isolated correction test passed with 25 synthetic hours, a corrected
+  ask at the same source time, a conflicting replay and late data across
+  midnight. It reconstructed 120 compacted rows without changing the daily
+  totals or the latest missing ask. The outer transaction rolled back.
+  Zero live batches are old enough to remove. Dec 28 is the first complete
+  UTC day and cannot qualify before Jan 28, 2027 at 00:00 UTC.
+- All 47 hourly batches had test marks. All 25 scheduled hourly DAG runs
+  succeeded, as did the two manual DAG runs. The database reported zero
+  deadlocks or invalid indexes. A small three-worker check completed 24
+  bounded reads in 0.206 seconds with consistent counts. This single run
+  does not establish a sustained load capacity.
+- Monitoring candidate passed the local suite. The generated ingestion
+  template differs only in the collector code. Deployment review pending.
 
 ### Project inference verification, 2026-12-29
 

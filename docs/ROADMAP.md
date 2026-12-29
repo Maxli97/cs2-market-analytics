@@ -25,14 +25,14 @@ This roadmap does not authorize AWS deployment.
 - [x] Streamlit item search, raw quotes, historical queries and read-only SQL tools.
 - [x] Private document retrieval with separate SQL evidence.
 - [x] Python/dbt data quality gates, market-specific freshness and CloudWatch alarms.
-- [ ] Verify failure notifications reach the intended SNS subscriber.
+- [x] Verify failure notifications reach the intended SNS subscriber.
 - [x] Validate listing-ask age thresholds and minimum comparison coverage.
 - [x] Isolated latest-row protection, rollback and 30-day boundary tests.
 - [x] Reconstruct a full live UTC day from S3 and reconcile daily statistics.
-- [ ] Review live retention eligibility and correction handling before enabling cleanup.
+- [x] Review live retention eligibility and verify corrections and reconstruction in isolation.
 - [x] Bounded SQL routing, documentation retrieval and simulated Bedrock tool selection.
 - [x] Verify live project model tool selection against SQL and simulate budget exhaustion.
-- [ ] Verify a cited documentation explanation against a live eligible model.
+- [x] Verify a cited documentation explanation against a live eligible model.
 - [ ] Integration tests, failure/replay checks, deployment review and approval.
 
 ### Proposal effort breakdown
@@ -55,8 +55,8 @@ This roadmap does not authorize AWS deployment.
 ### Implementation sequence and unresolved choices
 
 1. Verify local collection and catalog evidence in STATUS.md; maintain metadata/field mapping.
-2. Verify remaining provider semantics and freshness thresholds in the
-   [data model contract](DATA_MODEL.md) before authoritative publication.
+2. Keep [query-time listing limits](FRESHNESS.md) distinct from execution
+   prices and provider guarantees. Recheck thresholds if the cadence changes.
 3. Use the approved daytime host for integration checks. Keep local Python unchanged.
 4. Check overnight catch-up, duplicate replay, dbt gates and SQL results in the
    dashboard. Keep historical provider imports separate from snapshot recovery.

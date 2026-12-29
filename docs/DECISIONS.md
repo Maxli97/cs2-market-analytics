@@ -180,3 +180,15 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
   a question and selected documentation. The server supplies the SQL parameters.
   No raw query results go to the model. Explanations require a retrieved source
   path. Inference defaults off. The local route remains independent.
+
+## 2026-12-29 — Bounded retry and final task notifications
+
+- Permit one additional live price GET after a transient connection error,
+  timeout, incomplete read or HTTP 500/502/503/504 without Retry-After.
+  Check the UTC slot, pause marker and remaining runtime before the second
+  request. Preserve the successful request's timestamps and exact bytes.
+  Never retry HTTP 429. Keep whole-invocation retries disabled.
+- Report terminal Airflow task failures through the existing host log metric.
+  Use a post-build publication check only for scheduled reconciliation.
+  A manual historical run has no obligation to contain recent live prices.
+  The provider importer bounds its own retries and respects rate-limit pauses.

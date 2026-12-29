@@ -113,10 +113,18 @@ Identity sequences can advance. No production database is eligible.
 
 ## Failure signals
 
-The hourly sync reports exit code 3 for missing interior hours or remaining
-work. The wrapper tests valid publications first, then signals the incomplete
-range through the existing host failure metric and Airflow retry. Hard errors
-fail immediately. A trailing collection outage is covered by the separate
+The collector can repeat a transient GET once in the same slot. A rate limit
+still pauses collection. The hourly sync reports exit code 3 for missing
+interior hours or remaining work. The wrapper tests valid publications first,
+then reports an incomplete range. Hourly reconciliation and saved-range replay
+retry once after five minutes. The provider worker has a separate bounded
+retry policy. A final task failure invokes the host failure metric for all
+three DAGs. Standalone ETL still reports a failed invocation directly.
+
+After a scheduled build, `warehouse/check_publication.sql` checks the newest
+live receipt, daily statistics and existence of an eligible ask. No such check
+runs while the host is intentionally offline. This check requires a running
+scheduler. A trailing collection outage is covered by the separate
 90-minute missing-publication alarm. Check Airflow import errors, task logs,
 `ops.ingestion_batch.tested_at`, CloudWatch alarm history and SNS subscription
 status independently. An alarm in OK state does not prove email delivery.

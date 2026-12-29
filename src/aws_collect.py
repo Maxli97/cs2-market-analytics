@@ -2,17 +2,19 @@
 
 Only a manifest marks a published batch. The raw object's metadata retains the
 exact manifest so a retry can finish a raw-only batch without refetching prices.
-Disable Lambda/EventBridge automatic retries; this worker never retries HTTP 429.
+Keep Lambda/EventBridge retries disabled. Only a transient price GET may retry once.
 """
 
 import base64
 from datetime import datetime, timezone
 import gzip
+import http.client
 import io
 import json
 import os
 from pathlib import Path
 import tempfile
+import time
 
 from src.collect_openskin import digest, verify_batch
 from src.openskin_bulk import utc_timestamp, validate_bulk
@@ -21,6 +23,7 @@ from src.openskin_raw import HTTPError, MAX_WIRE_BYTES, fetch_json
 SOURCE_URL = "https://api.openskin.dev/v1/prices/all"
 MAX_MANIFEST_BYTES = 65536
 MANIFEST_METADATA = "bronze-manifest"
+PAUSE_KEY = "openskin/control/rate-limited.json"
 
 
 def _json(value):
@@ -90,7 +93,27 @@ def _publish_manifest(s3, bucket, key, manifest):
             raise ValueError("Concurrent manifest differs from immutable raw provenance") from exc
 
 
-def collect_s3(s3, bucket, event=None, now=None, fetcher=None):
+def _fetch_for_slot(s3, bucket, hour, fetch, remaining_ms):
+    """Retry only the network read, leaving time for validation and publication."""
+    try:
+        return fetch(SOURCE_URL)
+    except (HTTPError, TimeoutError, ConnectionError, http.client.IncompleteRead) as exc:
+        if isinstance(exc, HTTPError) and (exc.status not in (500, 502, 503, 504)
+                                           or exc.retry_after is not None):
+            raise
+        if remaining_ms and remaining_ms() < 27_000:
+            raise
+        time.sleep(2)
+        if _get(s3, bucket, PAUSE_KEY, 4096) is not None:
+            raise RuntimeError("Collection paused during retry backoff") from exc
+        # Leave 20 seconds for validation and S3, with at least 5 for the GET.
+        timeout = min(45, remaining_ms() // 1000 - 20) if remaining_ms else 45
+        if timeout < 5 or datetime.now(timezone.utc).strftime("%Y%m%dT%H0000Z") != hour:
+            raise
+        return fetch(SOURCE_URL, timeout=timeout)
+
+
+def collect_s3(s3, bucket, event=None, now=None, fetcher=None, *, remaining_ms=None):
     """One invocation; recover an existing scheduled slot, never backdate new data."""
     if not isinstance(bucket, str) or not bucket.strip():
         raise ValueError("BRONZE_BUCKET is required")
@@ -120,7 +143,10 @@ def collect_s3(s3, bucket, event=None, now=None, fetcher=None):
     else:
         if hour != started.strftime("%Y%m%dT%H0000Z"):
             raise ValueError("Cannot fetch a current price snapshot for a missing historical slot")
-        payload, response, wire = (fetcher or fetch_json)(SOURCE_URL)
+        payload, response, wire = _fetch_for_slot(s3, bucket, hour, fetcher or fetch_json, remaining_ms)
+        requested = utc_timestamp(response["requested_at_utc"]) if "requested_at_utc" in response else started
+        if requested.strftime("%Y%m%dT%H0000Z") != hour:
+            raise ValueError("Actual request started outside the scheduled hour")
         summary = validate_bulk(payload)
         del payload
         observed = utc_timestamp(response["observed_at_utc"])
@@ -153,18 +179,17 @@ def collect_s3(s3, bucket, event=None, now=None, fetcher=None):
             "skipped": skipped, "recovered": recovered}
 
 
-def run_scheduled(s3, bucket, event):
+def run_scheduled(s3, bucket, event, *, remaining_ms=None):
     # Pause even the next scheduled request after a rate limit. Only an operator
     # reviewing the upstream response can remove the marker and resume polling.
-    key = "openskin/control/rate-limited.json"
-    if _get(s3, bucket, key, 4096) is not None:
+    if _get(s3, bucket, PAUSE_KEY, 4096) is not None:
         raise RuntimeError("Collection paused after HTTP 429. Review the control marker.")
     try:
-        return collect_s3(s3, bucket, event)
+        return collect_s3(s3, bucket, event, remaining_ms=remaining_ms)
     except HTTPError as exc:
         if exc.status == 429:
             marker = {"at": datetime.now(timezone.utc).isoformat(), "retry_after": exc.retry_after}
-            s3.put_object(Bucket=bucket, Key=key, Body=_json(marker),
+            s3.put_object(Bucket=bucket, Key=PAUSE_KEY, Body=_json(marker),
                           ContentType="application/json", IfNoneMatch="*")
         raise
 
@@ -175,6 +200,7 @@ def handler(event, context):
 
     # S3 conflicts are resolved by reading the winner, never blindly retrying.
     s3 = boto3.client("s3", config=Config(retries={"total_max_attempts": 1}))
-    result = run_scheduled(s3, os.environ["BRONZE_BUCKET"], event)
+    result = run_scheduled(s3, os.environ["BRONZE_BUCKET"], event,
+                           remaining_ms=context.get_remaining_time_in_millis)
     print(json.dumps(result, sort_keys=True))
     return result

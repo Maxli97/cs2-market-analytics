@@ -1,6 +1,7 @@
 import copy
 from datetime import datetime, timezone
 import gzip
+import http.client
 import io
 import json
 import unittest
@@ -119,12 +120,105 @@ class AWSCollectorTests(unittest.TestCase):
             self.assertEqual(self.s3.puts[0]["IfNoneMatch"], "*")
             self.assertEqual(json.loads(self.s3.puts[0]["Body"])["retry_after"], "60")
 
+    @patch("src.aws_collect.time.sleep")
+    @patch("src.aws_collect.datetime")
+    def test_transient_get_retries_once_and_preserves_successful_wire(self, clock, sleep):
+        start = self.start.replace(minute=50)
+        requested = self.start.replace(minute=51).isoformat()
+        metadata = dict(self.metadata, requested_at_utc=requested)
+        clock.now.side_effect = [start, self.start, datetime(2020, 1, 1, 1, 0, 5, tzinfo=timezone.utc)]
+        with patch("src.aws_collect.fetch_json", side_effect=[
+                HTTPError(503, "https://example.test"), (self.payload, metadata, self.wire)]) as fetch:
+            run_scheduled(self.s3, "test-bucket", self.event, remaining_ms=Mock(side_effect=[36_000, 33_000]))
+        sleep.assert_called_once_with(2)
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(fetch.call_args.kwargs, {"timeout": 13})
+        prefix = "openskin/prices/20200101T000000Z/"
+        manifest = json.loads(self.s3.objects[prefix + "manifest.json"][0])
+        self.assertEqual(self.s3.objects[prefix + "prices.json.gz"][0], self.wire)
+        self.assertEqual(manifest["wire_sha256"], digest(self.wire))
+        self.assertEqual(manifest["http"]["requested_at_utc"], requested)
+        self.assertEqual(manifest["observed_at"], "2020-01-01T01:00:02+00:00")
+        self.assertTrue(self.collect()["skipped"])
+
+    @patch("src.aws_collect.time.sleep")
+    @patch("src.aws_collect.datetime")
+    def test_second_failure_stops_and_429_persists_pause(self, clock, sleep):
+        clock.now.return_value = self.start
+        for error in (TimeoutError(), ConnectionResetError(), http.client.IncompleteRead(b""),
+                      *(HTTPError(code, "https://example.test") for code in (500, 502, 503, 504))):
+            with self.subTest(error=error):
+                fetch = Mock(side_effect=[error, TimeoutError()])
+                with self.assertRaises(TimeoutError):
+                    self.collect(fetcher=fetch, remaining_ms=lambda: 150_000)
+                self.assertEqual(fetch.call_count, 2)
+                self.assertEqual(fetch.call_args.kwargs, {"timeout": 45})
+                self.assertFalse(self.s3.puts)
+        with patch("src.aws_collect.fetch_json", side_effect=[
+                TimeoutError(), HTTPError(429, "https://example.test", "120")]) as fetch:
+            with self.assertRaises(HTTPError):
+                run_scheduled(self.s3, "test-bucket", self.event)
+            with self.assertRaisesRegex(RuntimeError, "paused"):
+                run_scheduled(self.s3, "test-bucket", self.event)
+            self.assertEqual(fetch.call_count, 2)
+            self.assertEqual(json.loads(self.s3.puts[0]["Body"])["retry_after"], "120")
+
+    @patch("src.aws_collect.time.sleep")
+    @patch("src.aws_collect.datetime")
+    def test_retry_suppressed_for_permanent_errors_validation_and_retry_after(self, clock, sleep):
+        clock.now.return_value = self.start
+        for error in (ValueError("invalid payload"), HTTPError(503, "https://example.test", "30"),
+                      *(HTTPError(code, "https://example.test") for code in (400, 403, 404, 429, 501))):
+            fetch = Mock(side_effect=error)
+            with self.assertRaises(type(error)):
+                self.collect(fetcher=fetch)
+            fetch.assert_called_once()
+        sleep.assert_not_called()
+        self.assertFalse(self.s3.puts)
+
+    @patch("src.aws_collect.time.sleep")
+    @patch("src.aws_collect.datetime")
+    def test_retry_rechecks_lambda_budget_slot_and_pause(self, clock, sleep):
+        clock.now.return_value = self.start
+        for limits in ([26_999], [30_000, 24_999]):
+            fetch = Mock(side_effect=TimeoutError())
+            with self.assertRaises(TimeoutError):
+                self.collect(fetcher=fetch, remaining_ms=Mock(side_effect=limits))
+            fetch.assert_called_once()
+        self.assertEqual(sleep.call_count, 1)
+        clock.now.return_value = self.start.replace(hour=1)
+        fetch = Mock(side_effect=TimeoutError())
+        with self.assertRaises(TimeoutError):
+            self.collect(fetcher=fetch)
+        fetch.assert_called_once()
+        clock.now.return_value = self.start
+        late = dict(self.metadata, requested_at_utc="2020-01-01T01:00:01Z")
+        with self.assertRaisesRegex(ValueError, "outside the scheduled hour"):
+            self.collect(fetcher=Mock(side_effect=[TimeoutError(), (self.payload, late, self.wire)]))
+        self.s3.objects["openskin/control/rate-limited.json"] = (b"{}", {})
+        fetch = Mock(side_effect=TimeoutError())
+        with self.assertRaisesRegex(RuntimeError, "paused"):
+            self.collect(fetcher=fetch)
+        fetch.assert_called_once()
+        self.assertFalse(self.s3.puts)
+
+    @patch("src.aws_collect.time.sleep")
+    def test_s3_timeout_does_not_retry_get(self, sleep):
+        self.s3.put_object = Mock(side_effect=TimeoutError())
+        with self.assertRaises(TimeoutError):
+            self.collect()
+        self.fetch.assert_called_once()
+        sleep.assert_not_called()
+
     def test_rendered_lambda_matches_source_and_replays(self):
         from infra.build_bronze import ROOT, bronze, budget
         for name, expected in (("bronze", bronze()), ("budget", budget())):
             template = json.loads((ROOT / "infra" / f"cs2-{name}.json").read_text(encoding="utf-8"))
             self.assertEqual(template, expected)
         function = bronze()["Resources"]["Collector"]["Properties"]
+        resources = bronze()["Resources"]
+        self.assertEqual(resources["NoRetry"]["Properties"]["MaximumRetryAttempts"], 0)
+        self.assertEqual(resources["Hourly"]["Properties"]["Target"]["RetryPolicy"]["MaximumRetryAttempts"], 0)
         module = {}
         exec(compile(function["Code"]["ZipFile"], "index.py", "exec"), module)
         result = module["collect_s3"](self.s3, "test-bucket", self.event, self.start, self.fetch)
