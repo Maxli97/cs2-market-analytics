@@ -54,6 +54,13 @@ SELECT revision, market_code, count(*) AS series,
 FROM marts.provider_daily GROUP BY revision,market_code;
 ```
 
+After publication run `python -m src.audit_provider daily_20261228_v1`
+as the loader from the project root with the matching label and database.
+It takes a read-only snapshot and checks the request plan, raw hashes,
+counts, item identities and each stored date, price and volume. Any new or
+removed catalog names since planning are reported separately. No API calls
+are needed. Confirm the dashboard view exposes the same revision separately.
+
 The dashboard role reads the serving view only. In the research tab, latest
 quotes, observed daily statistics and OpenSkin history are separate tools.
 Tool selection defaults to local keyword rules. The optional Bedrock mode

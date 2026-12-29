@@ -16,6 +16,15 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Full provider run, 2026-12-29
+
+- Started the approved production run `daily_20261228_v1` at 19:51 UTC.
+  The 475 requests cover 47,004 distinct catalog names per market across
+  five markets from Nov 29 through Dec 28 inclusive. The first seven
+  checkpoints saved 103,320 points. Final verification is pending.
+- Added a read-only raw response and stored series reconciliation utility.
+  All 125 offline tests passed.
+
 ### Application acceptance, 2026-12-29
 
 - Updated the existing pilot with selected application files from
