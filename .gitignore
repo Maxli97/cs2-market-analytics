@@ -1,4 +1,12 @@
 .env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+dashboard-access/
 .venv/
 venv/
 __pycache__/

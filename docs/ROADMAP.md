@@ -11,8 +11,8 @@ This roadmap does not authorize AWS deployment.
 - [x] Catalog pagination and source-flag reconciliation tools with offline tests.
 - [x] Full live catalog acceptance and exact bulk name-set reconciliation.
 - [x] Local exact-decimal JSONL staging preparation.
-- [ ] Complete API integration: metadata pagination, variant reconciliation,
-  field mapping and quote freshness rules.
+- [x] API metadata pagination, variant reconciliation, field mapping and
+  approved listing-ask freshness rules.
 - [x] Local Bronze collector and approved EventBridge/Lambda hourly collection
   into immutable S3 raw batches with UTC observation times and source lineage.
 - [x] Historical API sample validation, batch checkpoints, bounded retries
@@ -24,8 +24,9 @@ This roadmap does not authorize AWS deployment.
 - [x] Airflow hourly ETL and separate on-demand S3 replay DAG.
 - [x] Streamlit item search, raw quotes, historical queries and read-only SQL tools.
 - [x] Private document retrieval with separate SQL evidence.
-- [ ] Python/dbt data quality gates, market-specific freshness, CloudWatch and SNS.
-- [ ] Verify freshness thresholds before enabling current-price rankings.
+- [x] Python/dbt data quality gates, market-specific freshness and CloudWatch alarms.
+- [ ] Verify failure notifications reach the intended SNS subscriber.
+- [x] Validate listing-ask age thresholds and minimum comparison coverage.
 - [x] Isolated latest-row protection, rollback and 30-day boundary tests.
 - [x] Reconstruct a full live UTC day from S3 and reconcile daily statistics.
 - [ ] Review live retention eligibility and correction handling before enabling cleanup.

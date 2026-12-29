@@ -61,10 +61,13 @@ def exact_amount(value):
 class ReadOnlyTools:
     """One short-lived restricted transaction per tool invocation."""
 
-    def __init__(self, connector=None):
+    def __init__(self, connector=None, *, access_check=None):
         self.connector = connector
+        self.access_check = access_check
 
     def _query(self, sql, params=()):
+        if self.access_check:
+            self.access_check()
         if self.connector is None:
             import psycopg
             from psycopg.rows import dict_row
@@ -86,8 +89,13 @@ class ReadOnlyTools:
                 role = cursor.fetchone()
                 if not role or role.get("restricted") is not True:
                     raise PermissionError("Serving requires tested batches and a restricted read-only database role")
+                if self.access_check:
+                    self.access_check()
                 cursor.execute(sql, params)
-                return cursor.fetchall()
+                rows = cursor.fetchall()
+                if self.access_check:
+                    self.access_check()
+                return rows
 
     def search_items(self, text, limit=25):
         if not isinstance(text, str) or not 2 <= len(text.strip()) <= 150:

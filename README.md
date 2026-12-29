@@ -43,7 +43,7 @@ The target design was aligned with the revised
 
 ### V1 — Data Ingestion & Basic Query
 
-- [ ] OpenSkin API integration
+- [x] OpenSkin API integration and query-time listing-ask limits
 - [x] Hourly automated data collection
 - [x] Historical import with per-batch checkpoints and bounded retries in isolation
 - [x] Full-catalog provider snapshot acceptance across five markets and 30 UTC dates
@@ -52,7 +52,8 @@ The target design was aligned with the revised
 - [x] Python JSON validation, field mapping and batch loading
 - [x] Transactional incremental updates, daily samples and dbt serving checks
 - [x] Airflow hourly reconciliation and replay of saved S3 batches
-- [ ] Data quality, source freshness, CloudWatch logs and SNS email alerts
+- [x] Data quality, source freshness and CloudWatch logs
+- [ ] Verify failure email delivery via SNS
 - [x] Streamlit item search, raw market observations and historical queries
 - [x] Shared read-only SQL tools with bounded queries
 - [ ] AI Agent tool calling and RAG for schema/metric documentation
@@ -212,9 +213,9 @@ Later versions add:
 
 The [data model contract](docs/DATA_MODEL.md) defines ask as the primary measure,
 batch-based observation history, correction handling and UTC hourly sample
-aggregates. Daily sample means are not time-weighted prices. Provider semantics,
-freshness thresholds and historical endpoint behavior still need verification
-before authoritative SQL publication.
+aggregates. Daily means use hourly samples. The [listing-ask policy](docs/FRESHNESS.md)
+requires two eligible markets for comparison. The [private dashboard](infra/host/README.md#private-dashboard-sessions)
+requires separate approval per browser session, including for local queries.
 
 The [history validator](src/openskin_history.py) keeps provider buckets
 separate from observed asks. The first production import reconciled 475

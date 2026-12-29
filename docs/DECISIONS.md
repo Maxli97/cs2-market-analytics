@@ -158,3 +158,15 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
 - Keep SQL and documentation retrieval available without model access.
   A failed tool-selection request stops further inference for that question.
   Only an explicit probe exercises Bedrock outside user-selected questions.
+
+## 2026-12-29 — Public code, private query access
+
+- Source code can be redistributed. Keep the deployed service on loopback.
+  Require the host operator to approve an individual browser session before
+  any SQL, document retrieval or model invocation. Every approved session
+  receives the same read-only query tools. Unapproved sessions get no fallback.
+- Separate project API credits from personal subscriptions. The project ledger
+  allows at most 90 percent of an explicitly verified allocation. No automatic
+  rollover or paid fallback. Leave inference unavailable without a verified
+  grant and a dedicated server-side key. Local tools remain available to
+  approved sessions if the budget is exhausted.

@@ -40,6 +40,35 @@ aws ssm start-session --region us-east-1 --target "$INSTANCE_ID" \
 
 Open `http://127.0.0.1:8501` while the instance is running.
 
+## Private dashboard sessions
+
+Only connect over a trusted private channel. The owner must approve every
+new browser session before any data query runs, including their own.
+The request code on the locked screen identifies that one tab. It grants
+no access on its own. Verify the requester independently before approving.
+As the host owner in Session Manager, from `/opt/cs2/app`, use
+
+```bash
+sudo /opt/cs2/venv/bin/python -m dashboard.access approve REQUEST_CODE --hours 2
+sudo /opt/cs2/venv/bin/python -m dashboard.access list
+sudo /opt/cs2/venv/bin/python -m dashboard.access revoke REQUEST_CODE
+```
+
+Replace REQUEST_CODE with the code from that browser. Approve it within
+ten minutes and click **Check approval** in the same tab. Grants last
+two hours by default, up to twelve. Approved users have equal access to
+the dashboard queries. Reloading the browser may generate a new session.
+Choose **End this session** before leaving a shared computer. Revocation
+blocks subsequent requests and cannot erase already displayed information.
+
+The host directory `/etc/cs2/dashboard-access` is root-owned with group
+`cs2_dashboard` and mode 2750. The dashboard can read approvals but cannot
+create them. A missing directory or a damaged grant keeps the page locked.
+This is an application gate on the existing private listener. It creates
+no external invitation channel and grants no AWS access. Do not share
+AWS credentials, a shell, the database port, or an already approved session
+with testers. Host administrators retain direct operational access.
+
 Main environment: `/etc/cs2/loader.env`, main venv `/opt/cs2/venv`. Run Python and
 dbt commands as `cs2_loader` from `/opt/cs2/app`. `/opt/cs2/run-etl.sh` imports the
 environment, calls `python -m src.sync_bronze` and then `dbt build`. Additional

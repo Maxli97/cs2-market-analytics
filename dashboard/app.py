@@ -6,12 +6,23 @@ import os
 import streamlit as st
 
 from dashboard.assistant import comparison_answer, explain_docs, price_evidence
+from dashboard.access import active, require_access
 from dashboard.bedrock import APPROVED_MODEL, failure_reason
 from dashboard.research import answer, daily_table, provider_table
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 
 
 st.set_page_config(page_title="OpenSkin Observatory", page_icon="◈", layout="wide")
+session_request = require_access(st)
+
+
+def verify_access():
+    if not active(session_request):
+        st.session_state.clear()
+        st.rerun()
+
+
+tools = ReadOnlyTools(access_check=verify_access)
 st.markdown("""<style>
 html, body, [class*="css"], .stApp {font-family:'Segoe UI',Arial,sans-serif;}
 .stApp {background:radial-gradient(ellipse at 85% 0%,#15302f 0%,#10171f 40%,#0b1119 80%);color:#e4edf5;}
@@ -39,7 +50,7 @@ def timestamp(value):
 
 def read_tool(name, *args):
     # Every rerun rechecks the publication gate and the database clock.
-    return getattr(ReadOnlyTools(), name)(*args)
+    return getattr(tools, name)(*args)
 
 
 with st.sidebar:
@@ -198,11 +209,13 @@ with assistant_tab:
     else:
         st.caption("Opting in sends your question and retrieved project documentation to Amazon Nova 2 Lite. Do not include sensitive information.")
     if st.button("Retrieve evidence", type="primary"):
+        verify_access()
         try:
-            result = answer(question, selected, days, ReadOnlyTools(), use_model)
+            result = answer(question, selected, days, tools, use_model)
         except Exception:
             st.warning("Unable to verify the answer. Check the question or try again later.")
             st.stop()
+        verify_access()
         st.markdown("**SQL evidence · selected item**")
         if result["model_error"]:
             st.info(f"Bedrock unavailable ({result['model_error']}). Using local rules and SQL. No second call was made.")
@@ -218,9 +231,11 @@ with assistant_tab:
             with st.expander(f"{snippet['source']} · passage {snippet['section']}", expanded=True):
                 st.markdown(snippet["text"])
         if use_model and not result["model_error"] and snippets:
+            verify_access()
             try:
                 with st.spinner("Explaining retrieved documentation…"):
                     explanation = explain_docs(question, snippets)
+                verify_access()
                 st.markdown("**AI documentation explanation**")
                 st.text(explanation)
                 st.caption("Model-generated prose is explanatory. Market amounts and statuses are authoritative only in the verified SQL evidence above.")

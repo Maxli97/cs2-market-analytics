@@ -16,17 +16,30 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### Quote policy and Bedrock candidate, 2026-12-29
+### Quote policy and Bedrock verification, 2026-12-29
 
 - Profiled 46 tested hourly batches. At receipt the median source age of
   positive USD asks was 9 minutes for Skinport, 32 for CSFloat, 36 for
   Buff and YouPin, and 1,569 for Steam. All positive USD asks carried a
   source time. None was more than five minutes ahead of its receipt.
 - The owner approved the [listing-ask policy](docs/FRESHNESS.md).
-  134 offline tests passed. Host validation of the candidate is pending.
+  134 offline tests passed. The isolated build passed 12 steps, including
+  the fixed-clock test with 19 cases. Restored the isolated dashboard's
+  SELECT grants after rebuilding its views. The live default grants already
+  covered the views. Deployed the selected application files from `20342ab`.
+  All ten production dbt tests passed. At 20:41 UTC, 16,239 variants had at
+  least two eligible markets. Eligibility changes with the query clock.
+  Streamlit health, eight metrics and the read-only assistant checks passed.
 - One authorized Nova 2 Lite tool selection probe returned the account-level
   corporate customer verification requirement. No second request was sent.
   The live model setting remains disabled. No support case was opened.
+
+### Private sessions and local spending guard, 2026-12-29
+
+- Added a pre-query session gate and a shared, time-bounded local project
+  ledger. The ledger reserves ten percent and does not measure a personal
+  ChatGPT allowance. No API project or external model has been activated.
+  All 147 offline tests passed. Live session acceptance is pending.
 
 ### Full provider run, 2026-12-29
 
@@ -87,7 +100,8 @@ them. Existing committed code and historical raw files were retained.
 - In the 18:00 UTC collection slot, positive ask median source ages at
   observation were 23 minutes (Buff), 22 minutes (CSFloat), 4h03 (Skinport),
   31h11 (Steam) and 24 minutes (YouPin), truncated to whole minutes.
-  No market has a verified v1 quote-age guarantee. Keep comparisons gated.
+  No market has a verified v1 quote-age guarantee. The subsequent project
+  age limits only govern comparisons of observed asks.
 
 ### Provider history, 2026-12-29
 
@@ -262,7 +276,7 @@ remain local and must not be uploaded to GitHub.
   storage before any extension. End-of-trial schedules do not remove storage.
 - Keep inference disabled while Bedrock requires account-owner verification.
   Do not change the account plan or add a paid provider without approval.
-- Verify fees, timestamp meaning and per-market source expiry before rankings.
+- Verify fees and execution terms before interpreting asks as trade prices.
   Collection success alone cannot make an old source quote fresh.
 - Test failure notifications and recovery. Provider history is outside S3 replay.
 - Test database size with indexes, bounded staging, backup growth, live query

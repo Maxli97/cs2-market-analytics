@@ -22,6 +22,7 @@ done
 install -d -m 0755 /opt/cs2
 install -d -m 0750 -o cs2_loader -g cs2_loader "$APP/data" /var/lib/cs2_loader/airflow
 install -d -m 0755 /etc/cs2
+install -d -m 2750 -o root -g cs2_dashboard /etc/cs2/dashboard-access
 install -d -m 0750 -o cs2_loader -g cs2_loader "$APP/warehouse/dbt/target" "$APP/warehouse/dbt/logs" "$APP/warehouse/dbt/dbt_packages"
 python3.12 -m venv /opt/cs2/venv
 /opt/cs2/venv/bin/pip install --disable-pip-version-check \
