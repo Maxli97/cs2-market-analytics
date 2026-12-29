@@ -71,6 +71,13 @@ The [project allowance](../infra/host/README.md#project-inference) applies
 across all approved sessions. SQL evidence remains separate from generated
 explanations. The application does not auto-renew a grant or switch models.
 
+For an authorized live citation check run `python -m dashboard.smoke --citations`
+as the dashboard user in the project root. This uses one model request only
+after the policy passages are found. Compare the printed explanation with
+[the policy](FRESHNESS.md). Check Steam at 7 hours, Skinport at 70 minutes,
+receipt at two hours, and at least two eligible markets. A matching source
+path alone cannot establish factual accuracy.
+
 ## Daily integrity and retention
 
 Run the following as the loader from the application root, with the loader
@@ -97,6 +104,12 @@ be reconstructed separately and reconciled before any replacement.
 Run `python -m test.host_retention` only in an isolated, empty ingestion
 database named with the `cs2_accept_` prefix. The test uses synthetic source
 objects and rollback transactions. Production data is unnecessary.
+
+Run `python -m test.host_corrections` as the loader in an isolated
+`cs2_accept_` database with unused synthetic slots on Jan 1–2, 2018. The
+test rejects conflicting replay, checks out-of-order arrival and same-time
+corrections, reconstructs a compacted day and rolls back the transaction.
+Identity sequences can advance. No production database is eligible.
 
 ## Failure signals
 

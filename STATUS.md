@@ -16,6 +16,19 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### V1 acceptance checks, 2026-12-29
+
+- A live Streamlit AppTest used temporary session approval, the deployed
+  project model and production read-only SQL. It selected `latest_prices`
+  and cited the retrieved `docs/FRESHNESS.md` and `docs/DATA_MODEL.md`.
+  Manual review confirmed the two query-time clocks and missing-ask rules.
+  The first excerpts omitted the age table. A candidate change groups
+  short Markdown sections and rejects references to unprovided files.
+- A single marked host log event at 21:07:09 UTC reached the project
+  subscriber at 21:08:36 via the CloudWatch host alarm and SNS. The
+  budget recipient was verified for all four notifications. No collection
+  or ETL process was stopped. No budget threshold was changed.
+
 ### Project inference verification, 2026-12-29
 
 - Added an opt-in Responses API route for approved sessions. Local SQL

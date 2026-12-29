@@ -224,9 +224,10 @@ distinction in metric descriptions.
 5. Recompute latest candidates for affected item/market keys and daily rows for
    affected observation days. Incremental processing must include these keys and
    days explicitly; a `source_updated_at > watermark` filter alone loses late data.
-6. Publish validated history and derived results atomically or behind a batch
-   publication gate. Failed runs leave previously published results available;
-   serving reads only published batches.
+6. Publish each batch transactionally. Load failures roll back that batch.
+   Once a new batch is published, the serving role check blocks all dashboard
+   reads until every published batch has a successful test mark. A failed dbt
+   build leaves that gate closed until recovery and validation.
 
 A transformation bug is a separate repair from a source correction. Preserve
 Bronze, rebuild affected normalized rows under a new transform version in
@@ -283,9 +284,8 @@ and adding samples again would double-count daily values. Rebuild an affected
 day from its complete verified inputs for a correction, then atomically replace
 that day's results after validation. Preserve the previous version for audit.
 
-Expose daily granularity and coverage for older dates. Before enforcing this
-policy, adapt the existing 31-day dashboard option to show the hourly cutoff
-and label older daily data separately. Daily means are sample-weighted observed
+The dashboard limits hourly detail to 30 days and labels longer daily windows
+separately. Daily means are sample-weighted observed
 USD asks. For a longer period divide the combined sum by the combined valid
 count. Never average daily means without accounting for their sample sizes.
 Daily statistics cannot reproduce the ordering of intraday prices, simultaneous

@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from dashboard.bedrock import reserve_request
+from dashboard.assistant import retrieve_docs
 from dashboard.budget import BudgetUnavailable
 from dashboard.project_ai import HOLD_MICROUSD, ProjectAI, ProjectAIError, _post
 from dashboard.research import TOOLS, answer
@@ -23,6 +24,19 @@ def completed(*blocks):
 
 
 class ProjectAITests(unittest.TestCase):
+    @patch("dashboard.smoke.ProjectAI")
+    @patch("builtins.print")
+    def test_opt_in_probe_is_single_call_and_requires_policy(self, output, factory):
+        from dashboard.smoke import main
+        client = factory.return_value
+        client.explain.return_value = "见 docs/FRESHNESS.md"
+        self.assertEqual(main(["--citations"]), 0)
+        client.explain.assert_called_once()
+        client.route.assert_not_called()
+        with patch("dashboard.smoke.retrieve_docs", return_value=[]):
+            self.assertEqual(main(["--citations"]), 1)
+        client.explain.assert_called_once()
+
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -73,6 +87,29 @@ class ProjectAITests(unittest.TestCase):
         self.assertNotIn("tools", body)
         self.assertEqual(body["max_output_tokens"], 500)
         self.assertEqual(json.loads(body["input"])["documentation"], DOCS)
+
+    def test_chinese_freshness_question_retrieves_limits_and_exceptions(self):
+        docs = retrieve_docs("Steam 和 Skinport 报价时效上限是多少？只有一个市场合格可以比价吗？")
+        policy = [d["text"] for d in docs if d["source"] == "docs/FRESHNESS.md"]
+        self.assertTrue(any("70 min" in text and "7 h" in text and "two hours" in text
+                            for text in policy))
+        self.assertTrue(any("At least two distinct" in text for text in policy))
+        self.assertTrue(all(len(doc["text"]) <= 1800 for doc in docs))
+        self.assertLessEqual(len(docs), 3)
+
+    def test_rejects_unretrieved_file_partial_path_or_external_link(self):
+        for text in ("docs/FRESHNESS.md, docs/UNKNOWN.md", "other/docs/FRESHNESS.md",
+                     "docs/FRESHNESS.md https://example.org/", "docs/FRESHNESS.mdwrong"):
+            message = {"type": "message", "content": [{"type": "output_text", "text": text}]}
+            self.transport.return_value = 200, completed(message)
+            with self.subTest(text=text), self.assertRaisesRegex(ProjectAIError, "invalid_response"):
+                self.api.explain("What is freshness?", DOCS)
+
+    def test_accepts_inline_citation_in_chinese(self):
+        text = "来源时效按查询时间判断（docs/FRESHNESS.md）。"
+        self.transport.return_value = 200, completed(
+            {"type": "message", "content": [{"type": "output_text", "text": text}]})
+        self.assertEqual(self.api.explain("报价时效", DOCS), text)
 
     def test_disabled_and_invalid_config_never_calls_network(self):
         for edit in ({"verified_free_only": "true"}, {"enabled": False},

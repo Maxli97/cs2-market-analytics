@@ -14,6 +14,20 @@ DOC_PATHS = ("docs/FRESHNESS.md", "docs/DATA_MODEL.md", "docs/DECISIONS.md",
              "docs/LOCAL_INGESTION.md", "README.md")
 
 
+def _passages(content):
+    """Keep a short Markdown section together, including its tables and qualifications."""
+    for section in re.split(r"(?m)(?=^#{1,6} )", content):
+        section = section.strip()
+        if not section:
+            continue
+        if len(section) <= 1800:
+            yield section
+            continue
+        for paragraph in re.split(r"\n\s*\n", section):
+            for offset in range(0, len(paragraph), 1800):
+                yield paragraph[offset:offset + 1800]
+
+
 def retrieve_docs(question, root=None, limit=3):
     """Bounded lexical retrieval from project-owned documentation; no market-price inference."""
     if not isinstance(question, str) or not 1 <= len(question) <= 1000:
@@ -21,8 +35,13 @@ def retrieve_docs(question, root=None, limit=3):
     if type(limit) is not int or not 1 <= limit <= 5:
         raise ValueError("Retrieval limit must be between 1 and 5")
     root = Path(root) if root else Path(__file__).resolve().parents[1]
-    terms = set(re.findall(r"[a-z]{3,}", question.lower()))
+    terms = set(re.findall(r"[a-z]{3,}", question.lower())) - {
+        "and", "the", "are", "for", "what", "why", "how", "does", "this", "with", "from"}
     for term, keywords in {"时效": "freshness source", "新鲜": "freshness timestamp",
+                           "来源": "source", "采集": "observation receipt", "报价": "ask",
+                           "过期": "expires age limit", "阈值": "limit age",
+                           "上限": "limit maximum", "多久": "age limit", "比价": "comparison eligible",
+                           "市场": "market", "缺失": "missing",
                            "历史": "history observation", "日均": "daily mean",
                            "回填": "backfill history", "货币": "currency"}.items():
         if term in question:
@@ -33,12 +52,13 @@ def retrieve_docs(question, root=None, limit=3):
         if not path.is_file():
             continue
         content = path.read_text(encoding="utf-8")[:250_000]
-        for number, paragraph in enumerate(re.split(r"\n\s*\n", content)):
-            text = paragraph.strip()[:1800]
+        for number, text in enumerate(_passages(content), start=1):
             words = set(re.findall(r"[a-z]{3,}", text.lower()))
             score = len(terms.intersection(words))
+            if score and relative == "docs/FRESHNESS.md" and terms & {"freshness", "expires", "stale", "receipt"}:
+                score += 3
             if score and text:
-                candidates.append({"source": relative, "section": number + 1, "text": text, "score": score})
+                candidates.append({"source": relative, "section": number, "text": text, "score": score})
     return sorted(candidates, key=lambda row: (-row["score"], row["source"], row["section"]))[:limit]
 
 

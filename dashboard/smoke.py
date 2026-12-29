@@ -61,6 +61,33 @@ def probe_project():
         return 1
 
 
+def probe_citations():
+    """One opt-in documentation call. Return only the synthetic answer and citations."""
+    question = ("请用中文说明 Steam 和 Skinport 报价时效上限分别是多久，"
+                "采集时间上限是多少？如果只有一个市场合格，可以比价吗？"
+                "请用阿拉伯数字，引用文档路径，不要提供市场价格。")
+    docs = retrieve_docs(question)
+    policy = "\n".join(d["text"] for d in docs if d["source"] == "docs/FRESHNESS.md")
+    if not all(term in policy for term in ("70 min", "7 h", "two hours", "At least two distinct")):
+        print("# CITATIONS missing_policy")
+        return 1
+    api = ProjectAI()
+    if not api.available():
+        print("# CITATIONS disabled_or_budget")
+        return 1
+    try:
+        text = api.explain(question, docs)
+    except Exception as exc:
+        print("# CITATIONS", inference_error(exc))
+        return 1
+    if "docs/FRESHNESS.md" not in text:
+        print("# CITATIONS missing_reference")
+        return 1
+    print("# CITATIONS", [(d["source"], d["section"]) for d in docs])
+    print(text)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     probes = parser.add_mutually_exclusive_group()
@@ -68,7 +95,11 @@ def main(argv=None):
                         help="Run only the optional Bedrock probe (up to two billable requests)")
     probes.add_argument("--project-ai", action="store_true",
                         help="Check project tool selection and SQL (one request)")
+    probes.add_argument("--citations", action="store_true",
+                        help="Ask a fixed documentation question for manual evidence review (one request)")
     args = parser.parse_args(argv)
+    if args.citations:
+        return probe_citations()
     if args.project_ai:
         return probe_project()
     if args.bedrock:
