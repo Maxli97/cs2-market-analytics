@@ -40,6 +40,25 @@ aws ssm start-session --region us-east-1 --target "$INSTANCE_ID" \
 
 Open `http://127.0.0.1:8501` while the instance is running.
 
+### Windows desktop shortcut
+
+The owner's **CS2 Dashboard** shortcut starts the [Windows launcher](../desktop/Open-CS2Dashboard.ps1).
+It checks the fixed UTC−07:00 07:00–19:00 window, verifies the local listener
+and the selected instance, then checks Streamlit health. A working connection
+opens immediately. If the tunnel has ended, complete the AWS CLI browser
+sign-in. The launcher only requests port forwarding to 8501 and signs out of
+its dedicated CLI profile after connecting. It never starts the instance,
+changes the schedule, approves AI access or publishes the dashboard.
+
+Keep the local installation outside the repository. The launcher directory
+contains a private `target.json` with `instance` and `account` strings,
+`tools/cli/aws.exe` with the complete portable AWS CLI v2 distribution, and
+`tools/session-manager-plugin.exe`. Use signed AWS binaries and Windows
+PowerShell 5.1. Use `-CheckOnly` to test an active tunnel without signing in
+or opening another tab. Run `test/desktop_launcher.ps1` in a separate
+PowerShell process for offline branch tests. Recheck the target after any
+host replacement. A browser tab closing does not itself close SSM.
+
 ## Private dashboard sessions
 
 The sidebar language selector is available to every visitor. Simplified

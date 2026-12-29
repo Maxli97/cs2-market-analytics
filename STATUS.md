@@ -17,6 +17,20 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Windows desktop launcher, 2026-12-29
+
+- Created a user-local **CS2 Dashboard** shortcut and copied only the signed
+  portable AWS client tools needed for repeat access. No machine-wide
+  installation, permanent PATH change or long-lived credentials.
+- Pinned the launcher process to its own Windows PowerShell module path
+  after the initial shortcut test exposed an incompatible inherited security
+  module. Retained Authenticode checks on both executables.
+- Verified the installed shortcut started Chrome over the existing loopback
+  tunnel, showing 47,004 variants and all three tabs. A separate offline
+  launcher test exercised the time window, port conflicts, sign-in cancellation,
+  wrong account, reconnect and cleanup. A fresh AWS sign-in from the shortcut
+  has not been exercised end to end. The existing tunnel was left running.
+
 ### Public access deferred, 2026-12-29
 
 - Added a loopback reverse proxy configuration, userspace Funnel service,
