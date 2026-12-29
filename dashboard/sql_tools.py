@@ -7,6 +7,8 @@ import os
 
 SEARCH = """SELECT market_hash_name FROM core.dim_item
 WHERE market_hash_name ILIKE %s ESCAPE '\\' ORDER BY market_hash_name LIMIT %s"""
+MATCH_NAMES = """SELECT market_hash_name FROM core.dim_item
+WHERE market_hash_name = ANY(%s::text[]) LIMIT 50"""
 LATEST = """SELECT market_hash_name, market_code, ask, bid, currency, ask_state, usable_ask,
 freshness_status, observed_at, source_updated_at, batch_id, checked_at, eligible_until,
 source_freshness_seconds, observation_freshness_seconds, present_in_latest_batch, trusted_receipt
@@ -102,6 +104,13 @@ class ReadOnlyTools:
             raise ValueError("Search requires 2–150 characters")
         escaped = text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         return self._query(SEARCH, (f"%{escaped}%", _bound(limit, 1, 50, "limit")))
+
+    def match_names(self, names):
+        if not isinstance(names, list) or not 1 <= len(names) <= 50:
+            raise ValueError("Expected 1–50 catalog names")
+        for name in names:
+            self._name(name)
+        return [row["market_hash_name"] for row in self._query(MATCH_NAMES, (names,))]
 
     def latest_prices(self, name):
         self._name(name)

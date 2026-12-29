@@ -39,7 +39,7 @@ def provider_table(rows):
 
 
 def local_route(question):
-    if re.search(r"provider|openskin history|历史回填|供应商", question, re.I):
+    if re.search(r"provider|openskin history|openskin\s*历史|历史回填|供应商|日线", question, re.I):
         return "provider_daily"
     if re.search(r"daily|average|mean|history|historical|日均|均价|历史|每日", question, re.I):
         return "daily_prices"
@@ -78,7 +78,7 @@ def inference_error(exc):
     return failure_reason(exc)
 
 
-def answer(question, selected, days, tools, use_model=False, client=None, *, project_ai=None):
+def answer(question, selected, days, tools, use_model=False, client=None, *, project_ai=None, lang="en"):
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1000 or len(question) > 1000:
         raise ValueError("A question is required")
     name, routing = local_route(question), "local rules"
@@ -100,15 +100,23 @@ def answer(question, selected, days, tools, use_model=False, client=None, *, pro
         rows = daily_table(tools.daily_prices(selected, days))
         valid = sum(row["valid_sample_count"] for row in rows)
         observed = sum(row["observed_sample_count"] for row in rows)
-        message = f"{valid:,} valid USD asks in {observed:,} samples across the selected {days} UTC dates."
+        if lang == "zh":
+            message = (f"所选 {days} 天（按 UTC 自然日统计）共采集 {observed:,} 条记录，"
+                       f"其中 {valid:,} 条为有效美元卖价。")
+        else:
+            message = f"{valid:,} valid USD asks in {observed:,} samples across the selected {days} UTC dates."
     elif name == "provider_daily":
         rows = provider_table(tools.provider_daily(selected))
         points = sum(r["provider_price_usd"] != "—" for r in rows)
-        message = f"{points} provider prices across {len(rows)} possible daily buckets in the imported window."
+        if lang == "zh":
+            message = (f"按已导入的市场和日期计算，最多有 {len(rows):,} 条日线记录，"
+                       f"OpenSkin 实际返回 {points:,} 条。")
+        else:
+            message = f"{points} provider prices across {len(rows)} possible daily buckets in the imported window."
     else:
         raw = tools.latest_prices(selected)
-        message, rows = comparison_answer(raw), price_evidence(raw)
+        message, rows = comparison_answer(raw, lang=lang), price_evidence(raw)
     if not rows:
-        message = "No matching SQL evidence is available."
+        message = "没有匹配的数据库记录。" if lang == "zh" else "No matching SQL evidence is available."
     return {"tool": name, "routing": routing, "model_error": model_error, "answer": message, "rows": rows,
-            "docs": retrieve_docs(question)}
+            "docs": retrieve_docs(question, lang=lang)}

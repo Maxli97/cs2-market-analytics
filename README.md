@@ -28,6 +28,8 @@ The pilot reconciled 48 consecutive hourly snapshots across two overnight cycles
 [PostgreSQL and dbt](warehouse/README.md), the hourly and replay DAGs, read-only
 Streamlit queries and local documentation retrieval passed pilot checks.
 Approved sessions can opt into [OpenAI tool selection](infra/host/README.md#project-inference).
+Choose **简体中文** or **English** in the sidebar. Search by original market
+name or a [CS2 game label](infra/host/README.md#building-simplified-chinese-display-names).
 The service defaults to local queries. Bedrock remains disabled. See
 [STATUS.md](STATUS.md) for verified deployments and remaining checks.
 

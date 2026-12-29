@@ -42,6 +42,10 @@ Open `http://127.0.0.1:8501` while the instance is running.
 
 ## Private dashboard sessions
 
+The sidebar language selector is available even while locked. Simplified
+Chinese is the default. **English** switches the same session to English.
+The item name used for queries stays in its canonical market form.
+
 Only connect over a trusted private channel. The owner must approve every
 new browser session before any data query runs, including their own.
 The request code on the locked screen identifies that one tab. It grants
@@ -77,6 +81,28 @@ The first setup runs one sync/build and starts Streamlit. The script sets
 `tested_at` only after a successful build. Dashboard reads fail closed while
 a new publication awaits validation. Review `/cs2/<stack>/host` in CloudWatch
 for the deployment result. A successful stack alone does not imply a ready app.
+
+## Building Simplified Chinese display names
+
+The [game file export](https://github.com/ByMykel/counter-strike-file-tracker/blob/0a234f78bb1c201aa8505222343f4320a9086216/download-files.ts)
+contains Valve's English and Simplified Chinese resource tokens and item
+definitions. The builder pins one export revision and verifies SHA-256
+before parsing it. It joins by token identifier and applies the in-game
+quality format, keeping the original variant as the price key. Official
+tokens are distinct from independent translations of the interface.
+
+After catalog publication run the following from the application root
+as the loader with a fresh output path in a private staging directory.
+
+```bash
+/opt/cs2/venv/bin/python -m src.item_localization --output /var/lib/cs2_loader/catalog.zh.json
+```
+
+Review coverage and install the generated file as root-owned, read-only
+to the dashboard group at `dashboard/catalog.zh.json`. Restart the dashboard
+to load a new index. Never commit the index or the source data. If absent,
+the application keeps English names. Repeat on a reviewed game-file or
+catalog update after validating the hashes. Data imports need no changes.
 
 ## Project inference
 

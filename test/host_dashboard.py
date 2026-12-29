@@ -33,6 +33,10 @@ def check():
             denied(b)
             first = a.session_state["access_request"]
             assert first != b.session_state["access_request"]
+            assert a.title[0].value == "私有工作区"
+            a.radio(key="ui_language").set_value("English").run()
+            assert a.title[0].value == "Private workspace"
+            assert a.session_state["access_request"] == first and not a.metric
             access.approve(first, 1, folder)
             denied(b)
             a.run()
@@ -40,14 +44,37 @@ def check():
             assert not a.checkbox[0].value
             next(button for button in a.button if button.label == "Retrieve evidence").click().run()
             assert not a.exception and a.dataframe and not a.warning
+            a.text_input(key="item_search").set_value("AK-47 | Redline").run()
+            assert a.selectbox(key="item_variant").value.startswith("AK-47 | Redline")
+            a.selectbox(key="history_days").select(31).run()
+            a.text_input(key="research_question").set_value("Steam 报价时效").run()
+            chosen = a.selectbox(key="item_variant").value
+            a.radio(key="ui_language").set_value("简体中文").run()
+            assert not a.exception and a.selectbox(key="history_days").value == 31
+            assert a.selectbox(key="item_variant").value == chosen
+            assert a.text_input(key="research_question").value == "Steam 报价时效"
+            assert not a.checkbox[0].value
+            a.text_input(key="item_search").set_value("AK-47 红线").run()
+            assert not a.exception and not a.warning
+            assert a.selectbox(key="item_variant").value.startswith("AK-47 | Redline")
+            assert "红线" in a.subheader[0].value
+            next(button for button in a.button if button.label == "查询并查看依据").click().run()
+            assert not a.exception and not a.warning
+            assert any("QUERY_GUIDE.zh.md" in e.label for e in a.expander)
+            assert any("市场" in frame.value.columns for frame in a.dataframe)
+            chosen = a.selectbox(key="item_variant").value
+            a.radio(key="ui_language").set_value("English").run()
+            assert not a.exception and a.selectbox(key="item_variant").value == chosen
+            assert a.text_input(key="item_search").value == "AK-47 红线"
+            assert any("Market" in frame.value.columns for frame in a.dataframe)
             access.revoke(first, folder)
             denied(a)
             access.approve(b.session_state["access_request"], 1, folder)
             b.run()
             assert not b.exception and len(b.metric) == 8
-            next(button for button in b.button if button.label == "End this session").click().run()
+            next(button for button in b.button if button.label == "结束本次会话").click().run()
             denied(b)
-            print("PASS private sessions, SQL and agent denial, approval, isolation, revocation and logout")
+            print("PASS bilingual search, variant, window, question, evidence, session isolation, revocation and logout")
 
 
 if __name__ == "__main__":

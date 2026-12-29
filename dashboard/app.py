@@ -1,29 +1,41 @@
 """Streamlit market research workspace. Run: streamlit run dashboard/app.py."""
 
-from datetime import timezone
+from datetime import datetime
 
 import streamlit as st
 
 from dashboard.assistant import comparison_answer, price_evidence
-from dashboard.access import active, require_access
+from dashboard.access import active, require_access, reset_session
+from dashboard.display import display_rows, error_label, market_label, status_label, timestamp, tool_label
+from dashboard.item_names import item_label, search_items
 from dashboard.project_ai import ProjectAI
 from dashboard.research import answer, daily_table, provider_table, inference_error
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 
 
-st.set_page_config(page_title="OpenSkin Observatory", page_icon="◈", layout="wide")
-session_request = require_access(st)
+state = st.session_state
+if "ui_language" not in state:
+    state["ui_language"] = state.pop("_preferred_language", "简体中文")
+lang = "en" if state["ui_language"] == "English" else "zh"
+
+
+def t(zh, en):
+    return zh if lang == "zh" else en
+
+
+st.set_page_config(page_title=t("OpenSkin 市场观察", "OpenSkin Observatory"), page_icon="◈", layout="wide")
+st.sidebar.radio("语言 / Language", ["简体中文", "English"], key="ui_language", horizontal=True)
+session_request = require_access(st, lang)
 
 
 def verify_access():
     if not active(session_request):
-        st.session_state.clear()
-        st.rerun()
+        reset_session(st)
 
 
 tools = ReadOnlyTools(access_check=verify_access)
 st.markdown("""<style>
-html, body, [class*="css"], .stApp {font-family:'Segoe UI',Arial,sans-serif;}
+html, body, [class*="css"], .stApp {font-family:'Segoe UI','Microsoft YaHei','PingFang SC',Arial,sans-serif;}
 .stApp {background:radial-gradient(ellipse at 85% 0%,#15302f 0%,#10171f 40%,#0b1119 80%);color:#e4edf5;}
 .block-container{padding-top:2.4rem;max-width:1480px;}
 [data-testid="stSidebar"]{background:#0b1119;border-right:1px solid #233240;}
@@ -41,10 +53,44 @@ footer{visibility:hidden;}
 </style>""", unsafe_allow_html=True)
 
 
-def timestamp(value):
-    if value is None:
-        return "Not supplied"
-    return value.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC") if hasattr(value, "astimezone") else str(value)
+def clock(value):
+    # Cards use whole seconds. The corresponding evidence tables retain precision.
+    return timestamp(value.replace(microsecond=0) if isinstance(value, datetime) else value, lang)
+
+
+def show_table(records):
+    st.dataframe(display_rows(records, lang), use_container_width=True, hide_index=True)
+
+
+def show_chart(records):
+    """Keep the time axis in UTC even when the browser uses a local timezone."""
+    import pandas as pd
+
+    chart = pd.DataFrame([{
+        "time": row["observed_at"],
+        "market": market_label(row["market_code"], lang),
+        "amount": float(row["ask"]),
+        "exact": exact_amount(row["ask"]),
+        "collected": clock(row["observed_at"]),
+    } for row in records])
+    date_title = t("采集时间（UTC）", "Collection time (UTC)")
+    price_title = t("卖价（USD）", "Observed ask (USD)")
+    market_title = t("市场", "Market")
+    st.vega_lite_chart(chart, {
+        "height": 350,
+        "mark": {"type": "circle", "opacity": 0.75, "size": 55},
+        "encoding": {
+            "x": {"field": "time", "type": "temporal", "title": date_title,
+                  "scale": {"type": "utc"}, "axis": {"format": "%m-%d %H:%M"}},
+            "y": {"field": "amount", "type": "quantitative", "title": price_title,
+                  "scale": {"zero": False}},
+            "color": {"field": "market", "type": "nominal", "title": market_title,
+                      "legend": {"orient": "bottom"}},
+            "tooltip": [{"field": "market", "type": "nominal", "title": market_title},
+                        {"field": "collected", "type": "nominal", "title": date_title},
+                        {"field": "exact", "type": "nominal", "title": price_title}],
+        }
+    }, use_container_width=True)
 
 
 def read_tool(name, *args):
@@ -53,192 +99,257 @@ def read_tool(name, *args):
 
 
 with st.sidebar:
-    st.markdown("### ◈ OpenSkin\n**OBSERVATORY**")
-    st.caption("CS2 MARKET INTELLIGENCE")
+    st.markdown(t("### ◈ OpenSkin\n**市场观察**", "### ◈ OpenSkin\n**OBSERVATORY**"))
+    st.caption(t("CS2 市场行情分析", "CS2 MARKET INTELLIGENCE"))
     st.divider()
-    st.markdown("**Research workspace**")
-    st.caption("Five marketplaces · Full item variants · Auditable observations")
+    st.markdown(t("**查询范围**", "**Research workspace**"))
+    st.caption(t("五个交易市场 · 完整商品版本 · 可追溯的采集记录",
+                 "Five marketplaces · Full item variants · Auditable observations"))
     st.divider()
-    st.markdown("**Data principles**")
-    st.caption("Asks are listings, not executed sales. Missing values remain missing. Source age and collection age are separate.")
-    st.caption("All timestamps UTC. No project-side currency conversion.")
-    st.button("Refresh evidence", use_container_width=True)
+    st.markdown(t("**数据说明**", "**Data principles**"))
+    st.caption(t("卖价指在售挂单价格，实际成交价可能不同。缺失值留空。来源更新与采集时间分别判断。",
+                 "Asks reflect listings. Missing values remain missing. Source age and collection age are separate."))
+    st.caption(t("所有时间均为 UTC。保留来源币种，不另行换汇。",
+                 "All timestamps UTC. No project-side currency conversion."))
+    st.button(t("刷新数据", "Refresh evidence"), use_container_width=True)
     st.divider()
-    st.caption("PORTFOLIO / DATA ENGINEERING\n\nPython · PostgreSQL · dbt · Airflow · AWS")
+    st.caption(t("数据工程作品集", "PORTFOLIO / DATA ENGINEERING") + "\n\nPython · PostgreSQL · dbt · Airflow · AWS")
 
-st.markdown('<div class="eyebrow">MARKET DATA / SOURCE TO SIGNAL</div>', unsafe_allow_html=True)
-st.title("The market, in perspective.")
-st.markdown('<div class="hero-note">Explore CS2 marketplace observations with clear source timing, exact amounts, and a traceable path back to every collected batch.</div>', unsafe_allow_html=True)
+eyebrow = t("CS2 市场行情 · OpenSkin", "CS2 MARKET DATA · OpenSkin")
+st.markdown(f'<div class="eyebrow">{eyebrow}</div>', unsafe_allow_html=True)
+st.title(t("CS2 跨市场价格查询", "The market, in perspective."))
+hero = t("比较同一商品在五个市场的报价，查看历史变化、来源更新时间和采集批次。",
+         "Compare CS2 listings across five markets and explore historical prices, source times and collection batches.")
+st.markdown(f'<div class="hero-note">{hero}</div>', unsafe_allow_html=True)
 
 try:
     health = read_tool("health")
-except Exception as exc:
-    st.info("The research database is warming up or awaiting its first validated publication. The interface will become available when the database and serving models are ready.")
-    st.caption(f"Connection state: {type(exc).__name__}. No sample prices are substituted.")
+except Exception:
+    st.info(t("数据库正在启动或等待数据验证，请稍后刷新。", "Waiting for the database or a validated publication. Refresh in a moment."))
     st.stop()
 
 a, b, c = st.columns([1, 1, 2])
-a.metric("TRACKED ITEM VARIANTS", f"{health.get('item_count', 0):,}")
-b.metric("PUBLISHED BATCHES", f"{health.get('published_batches', 0):,}")
-c.metric("LATEST COLLECTION", timestamp(health.get("last_observed_at")))
+a.metric(t("已跟踪商品版本", "TRACKED ITEM VARIANTS"), f"{health.get('item_count', 0):,}")
+b.metric(t("已发布批次", "PUBLISHED BATCHES"), f"{health.get('published_batches', 0):,}")
+c.metric(t("最近采集时间", "LATEST COLLECTION"), clock(health.get("last_observed_at")))
 st.divider()
 
 if not health.get("published_batches"):
-    st.info("Connected successfully. Waiting for the first validated batch; marketplace prices will appear after publication.")
+    st.info(t("已连接数据库，首批行情通过验证后即可查看。", "Connected. Quotes will appear after the first validated batch."))
+
+default_question = t("来源更新时间与采集时间有什么区别？", "How do source freshness and collection timestamps differ?")
+if state.get("_previous_language") != lang:
+    # Localized labels change a widget's identity on older Streamlit versions.
+    for key in ("item_search", "history_days", "item_variant", "research_question"):
+        if key in state:
+            state[key] = state[key]
+    if state.get("research_question") == state.get("_default_question"):
+        state["research_question"] = default_question
+    state["use_project_ai"] = False
+    state["_previous_language"] = lang
+    state["_default_question"] = default_question
+state.setdefault("item_search", "AK-47")
+state.setdefault("history_days", 7)
 
 search_col, period_col = st.columns([4, 1])
 with search_col:
-    search = st.text_input("Find an item", value="AK-47", max_chars=150, placeholder="Search exact variants, stickers, cases…")
+    search = st.text_input(t("商品搜索", "Find an item"), key="item_search", max_chars=150,
+                           placeholder=t("搜索武器、皮肤、印花或武器箱…", "Search variants, stickers, cases…"))
 with period_col:
-    days = st.selectbox("History window", [1, 7, 14, 30, 31, 90, 365], index=1,
-                        format_func=lambda value: f"{value} days")
+    days = st.selectbox(t("历史范围", "History window"), [1, 7, 14, 30, 31, 90, 365], key="history_days",
+                        format_func=lambda value: t(f"{value} 天", "1 day" if value == 1 else f"{value} days"))
 
 names = []
 if len(search.strip()) >= 2:
     try:
-        names = [row["market_hash_name"] for row in read_tool("search_items", search)]
-    except Exception as exc:
-        st.warning("Item search is temporarily unavailable.")
-        st.caption(type(exc).__name__)
+        names = search_items(tools, search, lang)
+    except Exception:
+        st.warning(t("商品搜索暂不可用，请稍后再试。", "Item search is temporarily unavailable."))
+        st.stop()
+previous = state.get("item_variant")
+if previous and state.get("_last_search") == search and previous not in names:
+    # A translated search can return different matches. Keep the selected exact variant.
+    names = [previous, *names]
+state["_last_search"] = search
 if not names:
-    st.info("No matching catalog names yet. Enter at least two characters or try a broader search.")
+    st.info(t("未找到匹配的商品。请至少输入两个字符，或缩短关键词。", "No matching items. Enter at least two characters or try a broader search."))
     st.stop()
 
-selected = st.selectbox("Item variant · source identity preserved", names)
+if previous not in names:
+    state["item_variant"] = names[0]
+selected = st.selectbox(t("商品版本", "Item variant"), names, key="item_variant",
+                        format_func=lambda name: item_label(name, lang))
+selected_label = item_label(selected, lang)
 try:
     rows = read_tool("latest_prices", selected)
-except Exception as exc:
-    st.info("Serving models are awaiting a successful transformation run. Item metadata is available; price comparison will appear after publication.")
-    st.caption(type(exc).__name__)
+except Exception:
+    st.info(t("商品信息已加载，报价暂不可用。请稍后刷新。", "Item details are available. Refresh later for quotes."))
     st.stop()
 
-market_tab, history_tab, assistant_tab = st.tabs(["Market overview", "Observation history", "Research assistant"])
+market_tab, history_tab, assistant_tab = st.tabs([t("市场概览", "Market overview"),
+                                               t("历史价格", "Observation history"),
+                                               t("研究助手", "Research assistant")])
 with market_tab:
-    st.subheader(selected)
-    st.write(comparison_answer(rows))
+    st.subheader(selected_label)
+    if lang == "zh":
+        if selected_label == selected:
+            st.caption("未匹配到可靠的游戏简中词条，保留市场原名。")
+        elif not selected_label.endswith(" · " + selected):
+            st.caption(f"市场原名　{selected}")
+    st.write(comparison_answer(rows, lang=lang))
     if rows:
-        st.caption(f"Checked at {timestamp(rows[0]['checked_at'])} · Refresh to recheck. "
-                   "Eligibility uses project age limits. Prices may have changed since observation.")
+        checked = clock(rows[0]["checked_at"])
+        st.caption(t(f"查询时间 {checked} · 点击“刷新数据”重新判断时效。报价在采集后可能发生变化。",
+                     f"Checked at {checked} · Refresh to recheck eligibility. Prices may have changed since collection."))
     by_market = {row["market_code"]: row for row in rows}
     columns = st.columns(5)
-    for column, code, label in zip(columns, ("steam", "skinport", "buff", "youpin", "csfloat"), ("STEAM", "SKINPORT", "BUFF163", "YOUPIN", "CSFLOAT")):
+    for column, code in zip(columns, ("steam", "skinport", "buff", "youpin", "csfloat")):
+        label = market_label(code, lang)
         with column, st.container(border=True):
             st.markdown(f'<div class="market-tag">{label}</div>', unsafe_allow_html=True)
             row = by_market.get(code)
             if row is None:
-                st.metric("Raw observed ask", "—")
-                st.caption("No published observation")
+                st.metric(t("原始卖价", "Raw observed ask"), "—")
+                st.caption(t("暂无已发布记录", "No published observation"))
                 continue
-            st.metric(f"Raw ask · {row.get('currency') or 'currency unknown'}", exact_amount(row.get("ask")))
+            currency = row.get("currency") or t("币种未知", "currency unknown")
+            st.metric(t(f"原始卖价 · {currency}", f"Raw ask · {currency}"), exact_amount(row.get("ask")))
             usable = row.get("usable_ask") is not None
             if usable:
-                st.success("Within project limits")
-                st.caption(f"Eligible through {timestamp(row['eligible_until'])}")
+                st.success(t("符合比价条件", "Within project limits"))
+                expiry = clock(row["eligible_until"])
+                st.caption(t(f"有效期至 {expiry}", f"Eligible through {expiry}"))
             else:
-                st.caption(f"Comparison withheld · {row.get('freshness_status') or 'unknown'} · {row.get('ask_state') or 'missing'}")
+                freshness = status_label(row.get("freshness_status") or "unknown", lang)
+                reason = status_label(row.get("ask_state") or "missing", lang)
+                st.caption(t("暂不比价", "Comparison withheld") + f" · {freshness}")
+                if row.get("ask_state") != "positive":
+                    st.caption(t("卖价状态", "Ask status") + f" · {reason}")
             limit = row.get("source_freshness_seconds")
-            st.caption(f"Source limit · {limit // 60} min" if limit else "Source limit unverified")
-            st.caption("SOURCE UPDATED")
-            st.write(timestamp(row.get("source_updated_at")))
-            st.caption("COLLECTED")
-            st.write(timestamp(row.get("observed_at")))
+            if limit:
+                st.caption(t(f"来源时效上限 · {limit // 60} 分钟", f"Source limit · {limit // 60} min"))
+            else:
+                st.caption(t("来源时效上限待核实", "Source limit unverified"))
+            st.caption(t("来源更新时间", "SOURCE UPDATED"))
+            st.write(clock(row.get("source_updated_at")))
+            st.caption(t("采集时间", "COLLECTED"))
+            st.write(clock(row.get("observed_at")))
     eligible = sum(row.get("usable_ask") is not None for row in rows)
-    st.caption(f"{eligible} of 5 markets qualified at this check. Collection must also be within two hours.")
-    with st.expander("Exact amounts & batch provenance"):
-        st.dataframe(price_evidence(rows), use_container_width=True, hide_index=True)
-        st.caption("Amounts above are exact database decimals. No FX conversion, fees adjustment, or sale-price inference is applied.")
+    st.caption(t(f"5 个市场中有 {eligible} 个符合比价条件。采集时间距查询时刻也不得超过 2 小时。",
+                 f"{eligible} of 5 markets qualified at this check. Collection must also be within two hours."))
+    with st.expander(t("精确金额与批次来源", "Exact amounts & batch provenance")):
+        show_table(price_evidence(rows))
+        st.caption(t("金额保留数据库中的原始精度，未换汇或扣除手续费。", "Amounts retain database precision, without FX conversion or fee adjustments."))
 
 with history_tab:
-    st.subheader("Every observation has a time.")
-    st.caption("Positive observed USD asks, including quotes with unknown or stale source freshness. This is a listing-observation series, not transaction history.")
+    st.subheader(t("每小时卖价", "Hourly observations"))
+    st.caption(t("图中展示大于零的美元挂单价，包括已过期和时效未知的报价。挂牌价格可能与实际成交价不同。",
+                 "Positive USD listing asks include stale quotes and those with unknown freshness. Sale prices may differ."))
     try:
         hourly_days = min(days, 30)
-        st.caption(f"Hourly detail covers up to {hourly_days} days. Longer windows use the daily table below.")
+        st.caption(t(f"当前展示最近 {hourly_days} 天的小时明细。更早的记录请查看下方每日统计。",
+                     f"Hourly detail covers up to {hourly_days} days. Longer windows use the daily table below."))
         history = read_tool("hourly_window", selected, hourly_days)
         if history:
-            import pandas as pd
-            eligible_rows = [row for row in history if row.get("ask_state") == "positive" and row.get("currency") == "USD" and row.get("ask") is not None]
+            eligible_rows = [row for row in history if row.get("ask_state") == "positive"
+                             and row.get("currency") == "USD" and row.get("ask") is not None]
             if eligible_rows:
-                chart = pd.DataFrame([{"observed_at": row["observed_at"], "market": row["market_code"], "Observed ask (USD)": float(row["ask"])} for row in eligible_rows])
-                st.scatter_chart(chart, x="observed_at", y="Observed ask (USD)", color="market", height=350)
-                st.caption("Each point is a collected observation. Points are not joined across gaps. Chart coordinates use display precision; exact source amounts are preserved below.")
+                show_chart(eligible_rows)
+                st.caption(t("每个点代表一次采集，缺失时段不连线。悬停查看具体报价，下表保留原始金额精度。",
+                             "Each point is one observation. Hover for a quote. The table preserves exact amounts."))
             else:
-                st.info("No positive USD asks in this window. Missing and invalid states remain available below.")
-            table = [{**row, "ask": exact_amount(row.get("ask"))} for row in history]
-            st.dataframe(table, use_container_width=True, hide_index=True)
-            st.caption(f"Showing {len(history):,} most recent observations. Limit 3,610 rows.")
+                st.info(t("这段时间没有大于零的美元卖价，下表仍保留缺失和无效记录。",
+                          "No positive USD asks in this window. Missing and invalid states remain available below."))
+            show_table([{**row, "ask": exact_amount(row.get("ask"))} for row in history])
+            st.caption(t(f"展示最近 {len(history):,} 条采集记录，最多 3,610 条。",
+                         f"Showing {len(history):,} most recent observations. Limit 3,610 rows."))
             if len(history) == 3610:
-                st.warning("This view may be truncated. Choose a shorter window for hourly detail.")
+                st.warning(t("记录可能未全部显示，请缩短时间范围。", "Some rows may be hidden. Choose a shorter window."))
         else:
-            st.info("No published observations in this window. Trend analysis needs collected samples; no synthetic history is shown.")
-    except Exception as exc:
-        st.warning("Historical observations are temporarily unavailable.")
-        st.caption(type(exc).__name__)
+            st.info(t("这段时间暂无已发布的采集记录。", "No published observations in this window."))
+    except Exception:
+        st.warning(t("历史采集记录暂不可用。", "Historical observations are temporarily unavailable."))
 
-    st.subheader("Daily observed asks · USD")
-    st.caption(f"Last {days} UTC dates including today. The current day can be partial. Each valid observation has equal weight.")
+    st.subheader(t("每日卖价统计 · 美元", "Daily observed asks · USD"))
+    st.caption(t(f"最近 {days} 天，按 UTC 自然日计算。今天的数据可能尚未收齐，每个有效样本的权重相同。",
+                 f"Last {days} UTC dates including today. The current day can be partial. Each valid observation has equal weight."))
     try:
         daily = daily_table(read_tool("daily_prices", selected, days))
         if daily:
-            st.dataframe(daily, use_container_width=True, hide_index=True)
+            show_table(daily)
         else:
-            st.info("No observed daily samples in this window.")
+            st.info(t("这段时间暂无每日采集样本。", "No daily observations in this window."))
     except Exception:
-        st.warning("Daily observation data is unavailable.")
-    st.subheader("OpenSkin daily history")
-    st.caption("Latest completed provider import, independent of the observation window. Provider prices are separate from live asks. Missing dates remain empty.")
+        st.warning(t("每日统计暂不可用。", "Daily observation data is unavailable."))
+    st.subheader(t("OpenSkin 历史日线", "OpenSkin daily history"))
+    st.caption(t("显示 OpenSkin 最近一次完整导入的数据，不受上方时间范围影响。历史日线与实时挂单价分开展示，缺失日期留空。",
+                 "This completed import has its own date range. OpenSkin daily prices are separate from live asks. Missing dates stay empty."))
     try:
         series = read_tool("provider_daily", selected)
         if series:
-            st.caption(f"Revision {series[0]['revision']} · {series[0]['first_day']} to {series[0]['last_day']} UTC")
-            st.dataframe(provider_table(series), use_container_width=True, hide_index=True)
+            revision = series[0]
+            st.caption(t(f"版本 {revision['revision']} · {revision['first_day']} 至 {revision['last_day']} UTC",
+                         f"Revision {revision['revision']} · {revision['first_day']} to {revision['last_day']} UTC"))
+            show_table(provider_table(series))
         else:
-            st.info("No completed provider snapshot covers this item.")
+            st.info(t("已导入的 OpenSkin 日线中暂无此商品。", "No completed provider snapshot covers this item."))
     except Exception:
-        st.warning("Provider history is unavailable.")
+        st.warning(t("OpenSkin 历史日线暂不可用。", "OpenSkin daily history is unavailable."))
 
 with assistant_tab:
-    st.subheader("Answers with evidence.")
-    st.caption("Price evidence comes from bounded SQL for the selected item. Documentation retrieval explains the schema and metrics separately.")
-    question = st.text_input("Research question", value="How do source freshness and collection timestamps differ?", max_chars=1000)
+    st.subheader(t("查询与解读", "Answers with evidence"))
+    st.caption(t("价格来自当前商品的只读 SQL 查询。项目文档用于解释数据结构和指标口径。",
+                 "Read-only SQL provides price evidence for the selected item. Project documentation explains the schema and metrics."))
+    state.setdefault("research_question", default_question)
+    question = st.text_input(t("你的问题", "Research question"), key="research_question", max_chars=1000)
     project_ai = ProjectAI()
     configured = project_ai.available()
-    opt_in = st.checkbox("Use the project AI for this question", value=False, disabled=not configured)
+    opt_in = st.checkbox(t("使用项目 AI 回答本次问题", "Use the project AI for this question"),
+                        key="use_project_ai", disabled=not configured)
     use_model = configured and opt_in
     if not configured:
-        st.caption("Project AI is off, busy or at its limit. Local SQL and document search remain available.")
+        st.caption(t("AI 未启用、正在忙碌或已达使用上限。仍可使用本地 SQL 和文档检索。",
+                     "Project AI is off, busy or at its limit. Local SQL and document search remain available."))
     else:
-        st.caption("Opting in sends your question and relevant documentation to OpenAI, using up to two project requests. Do not include secrets. Prices come from read-only SQL.")
-    if st.button("Retrieve evidence", type="primary"):
+        st.caption(t("勾选后，问题和相关文档会发送给 OpenAI，每次提问最多消耗两次项目调用额度。请勿输入敏感信息。",
+                     "Opting in sends your question and relevant documentation to OpenAI, using up to two project requests. Keep sensitive information out of your question."))
+    if st.button(t("查询并查看依据", "Retrieve evidence"), type="primary"):
         verify_access()
         try:
-            result = answer(question, selected, days, tools, use_model, project_ai=project_ai)
+            result = answer(question, selected, days, tools, use_model, project_ai=project_ai, lang=lang)
         except Exception:
-            st.warning("Unable to verify the answer. Check the question or try again later.")
+            st.warning(t("无法核实回答，请检查问题或稍后再试。", "Unable to verify the answer. Check the question or try again later."))
             st.stop()
         verify_access()
-        st.markdown("**SQL evidence · selected item**")
+        st.markdown(t("**所选商品 · SQL 查询结果**", "**SQL evidence · selected item**"))
         if result["model_error"]:
-            st.info(f"Project AI unavailable ({result['model_error']}). Using local rules and SQL. No second call was made.")
-        st.caption(f"{selected} · {result['tool']} · {result['routing']}")
+            reason = error_label(result["model_error"], lang)
+            st.info(t(f"项目 AI 不可用（{reason}），已切换至本地查询，未再次调用模型。",
+                      f"Project AI unavailable ({reason}). Using local rules and SQL. No second call was made."))
+        st.caption(f"{selected_label} · {tool_label(result['tool'], lang)} · {tool_label(result['routing'], lang)}")
         st.write(result["answer"])
         if result["rows"]:
-            st.dataframe(result["rows"], use_container_width=True, hide_index=True)
+            show_table(result["rows"])
         snippets = result["docs"]
-        st.markdown("**Documentation evidence**")
+        st.markdown(t("**文档依据**", "**Documentation evidence**"))
         if not snippets:
-            st.info("No matching documentation. Try terms such as freshness, observations, currency, or daily metrics.")
+            st.info(t("没有匹配的文档，可尝试搜索时效、采集、货币或日均价。",
+                      "No matching documentation. Try freshness, observations, currency or daily metrics."))
         for snippet in snippets:
-            with st.expander(f"{snippet['source']} · passage {snippet['section']}", expanded=True):
+            passage = t(f"片段 {snippet['section']}", f"Passage {snippet['section']}")
+            with st.expander(f"{snippet['source']} · {passage}", expanded=True):
                 st.markdown(snippet["text"])
         if use_model and not result["model_error"] and snippets:
             verify_access()
             try:
-                with st.spinner("Explaining retrieved documentation…"):
-                    explanation = project_ai.explain(question, snippets)
+                with st.spinner(t("正在解读相关文档…", "Explaining retrieved documentation…")):
+                    explanation = project_ai.explain(question, snippets, lang=lang)
                 verify_access()
-                st.markdown("**AI documentation explanation**")
+                st.markdown(t("**AI 文档解读**", "**AI documentation explanation**"))
                 st.text(explanation)
-                st.caption("Model-generated prose is explanatory. Market amounts and statuses are authoritative only in the verified SQL evidence above.")
+                st.caption(t("AI 解读仅供参考，金额和报价状态以上方 SQL 查询结果为准。",
+                             "Use the verified SQL evidence above for market amounts and quote status."))
             except Exception as exc:
-                st.info(f"Explanation unavailable ({inference_error(exc)}). SQL and documentation evidence remain available.")
+                reason = error_label(inference_error(exc), lang)
+                st.info(t(f"暂时无法生成解读（{reason}）。仍可查看 SQL 结果和文档依据。",
+                          f"Explanation unavailable ({reason}). SQL and documentation evidence remain available."))

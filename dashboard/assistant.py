@@ -7,11 +7,14 @@ import re
 from decimal import Decimal
 
 from dashboard.bedrock import InvalidResponse, require_model, reserve_request, runtime_client
+from dashboard.display import market_label
 from dashboard.sql_tools import exact_amount
 
 
-DOC_PATHS = ("docs/FRESHNESS.md", "docs/DATA_MODEL.md", "docs/DECISIONS.md",
-             "docs/LOCAL_INGESTION.md", "README.md")
+ENGLISH_DOCS = ("docs/FRESHNESS.md", "docs/DATA_MODEL.md", "docs/DECISIONS.md",
+                "docs/LOCAL_INGESTION.md", "README.md")
+CHINESE_DOCS = ("docs/QUERY_GUIDE.zh.md",)
+DOC_PATHS = ENGLISH_DOCS + CHINESE_DOCS
 
 
 def _passages(content):
@@ -28,13 +31,14 @@ def _passages(content):
                 yield paragraph[offset:offset + 1800]
 
 
-def retrieve_docs(question, root=None, limit=3):
-    """Bounded lexical retrieval from project-owned documentation; no market-price inference."""
-    if not isinstance(question, str) or not 1 <= len(question) <= 1000:
-        raise ValueError("Question must contain 1–1000 characters")
-    if type(limit) is not int or not 1 <= limit <= 5:
-        raise ValueError("Retrieval limit must be between 1 and 5")
-    root = Path(root) if root else Path(__file__).resolve().parents[1]
+def _zh_terms(text):
+    """Match Chinese word pairs, market names and exact technical identifiers."""
+    terms = set(re.findall(r"[a-z][a-z0-9_]{2,}", text.lower()))
+    terms.update(re.findall(r"(?=([\u4e00-\u9fff]{2}))", text))
+    return terms
+
+
+def _english_query_terms(question):
     terms = set(re.findall(r"[a-z]{3,}", question.lower())) - {
         "and", "the", "are", "for", "what", "why", "how", "does", "this", "with", "from"}
     for term, keywords in {"时效": "freshness source", "新鲜": "freshness timestamp",
@@ -46,15 +50,49 @@ def retrieve_docs(question, root=None, limit=3):
                            "回填": "backfill history", "货币": "currency"}.items():
         if term in question:
             terms.update(keywords.split())
+    return terms
+
+
+def _chinese_query_terms(question):
+    terms = _zh_terms(question)
+    for term, keywords in {"freshness": "时效", "source": "来源时间",
+                           "observation": "采集时间", "receipt": "采集",
+                           "timestamp": "时间", "timestamps": "时间",
+                           "average": "日均价", "daily": "每日", "provider": "供应商",
+                           "currency": "币种", "replay": "回放", "history": "历史",
+                           "missing": "缺失", "stale": "过期", "threshold": "上限",
+                           "新鲜": "时效", "阈值": "上限", "多久": "时效上限",
+                           "均价": "日均价", "货币": "币种", "表格": "数据库表"}.items():
+        if term in terms:
+            terms.update(_zh_terms(keywords))
+    return terms
+
+
+def retrieve_docs(question, root=None, limit=3, *, lang="en"):
+    """Bounded lexical retrieval from project-owned documentation; no market-price inference."""
+    if not isinstance(question, str) or not 1 <= len(question) <= 1000:
+        raise ValueError("Question must contain 1–1000 characters")
+    if type(limit) is not int or not 1 <= limit <= 5:
+        raise ValueError("Retrieval limit must be between 1 and 5")
+    root = Path(root) if root else Path(__file__).resolve().parents[1]
+    terms = _chinese_query_terms(question) if lang == "zh" else _english_query_terms(question)
     candidates = []
-    for relative in DOC_PATHS:
+    paths = CHINESE_DOCS if lang == "zh" else ENGLISH_DOCS
+    for relative in paths:
         path = root / relative
         if not path.is_file():
             continue
         content = path.read_text(encoding="utf-8")[:250_000]
+        if lang == "zh":
+            # Bibliography links are provenance, not additional retrieved evidence.
+            content = content.partition("\n## 英文依据")[0]
         for number, text in enumerate(_passages(content), start=1):
-            words = set(re.findall(r"[a-z]{3,}", text.lower()))
+            if lang == "zh" and text.startswith("# ") and "\n" not in text:
+                continue
+            words = _zh_terms(text) if lang == "zh" else set(re.findall(r"[a-z]{3,}", text.lower()))
             score = len(terms.intersection(words))
+            if lang == "zh":
+                score += len(terms.intersection(_zh_terms(text.splitlines()[0])))
             if score and relative == "docs/FRESHNESS.md" and terms & {"freshness", "expires", "stale", "receipt"}:
                 score += 3
             if score and text:
@@ -81,7 +119,7 @@ def price_evidence(rows):
     return evidence
 
 
-def comparison_answer(rows):
+def comparison_answer(rows, lang="en"):
     """A deterministic tool-grounded answer; stale/unknown raw asks never win rankings."""
     comparable = []
     for row in rows[:5]:
@@ -94,14 +132,28 @@ def comparison_answer(rows):
                 and row["checked_at"] <= row["eligible_until"]):
             comparable.append(row)
     if not comparable:
+        if lang == "zh":
+            return "本次查询没有符合时效和币种要求的卖价。仍可查看各市场的原始报价。"
         return "No comparable USD asks meet the project age limits at this check. Raw observations remain available."
     if (len({r["market_code"] for r in comparable}) != len(comparable)
             or len({r["batch_id"] for r in comparable}) != 1
             or len({r["market_hash_name"] for r in comparable}) != 1
             or len({r["checked_at"] for r in comparable}) != 1):
+        if lang == "zh":
+            return "查询结果不一致，暂不比价。"
         return "Inconsistent evidence. Comparison withheld."
     minimum = min(row["usable_ask"] for row in comparable)
-    markets = ", ".join(sorted(r["market_code"] for r in comparable if r["usable_ask"] == minimum))
+    winners = sorted(r["market_code"] for r in comparable if r["usable_ask"] == minimum)
+    if lang == "zh":
+        markets = "、".join(market_label(code, lang) for code in winners)
+        amount = exact_amount(minimum)
+        if len(comparable) == 1:
+            return (f"只有 {markets} 的报价符合条件，卖价为 {amount} 美元。"
+                    "至少需要两个符合条件的市场才能比价。")
+        result = "并列最低" if len(winners) > 1 else "最低"
+        return (f"在 {len(comparable)} 个符合条件的市场中，{markets} 的卖价{result}，为 {amount} 美元。"
+                "手续费及能否按此价格成交尚未核实。")
+    markets = ", ".join(winners)
     if len(comparable) == 1:
         return (f"Only {markets} meets the project limits at {exact_amount(minimum)} USD. "
                 "A comparison requires at least two eligible markets.")

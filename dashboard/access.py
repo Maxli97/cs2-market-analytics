@@ -70,24 +70,37 @@ def revoke(code, directory=GRANTS):
     (directory / code).unlink(missing_ok=True)
 
 
-def require_access(st):
+def reset_session(st):
+    """Keep only the language preference when dropping a browser grant."""
+    preference = st.session_state.get("ui_language")
+    st.session_state.clear()
+    if preference in ("简体中文", "English"):
+        st.session_state["_preferred_language"] = preference
+    st.rerun()
+
+
+def require_access(st, lang="en"):
+    chinese = lang == "zh"
     if "access_request" not in st.session_state:
         st.session_state.access_request = new_request()
     code = st.session_state.access_request
     if active(code):
-        if st.sidebar.button("End this session"):
-            st.session_state.clear()
-            st.rerun()
+        if st.sidebar.button("结束本次会话" if chinese else "End this session"):
+            reset_session(st)
         return code
-    st.title("Private workspace")
-    st.write("Ask the owner to approve this browser session. Access is required before any data is loaded.")
+    st.title("私有工作区" if chinese else "Private workspace")
     if 0 <= time.time() - _issued(code) < REQUEST_SECONDS:
+        st.write("请将下方申请码交给管理员。获得授权后才能查看数据。" if chinese else
+                 "Ask the owner to approve this browser session. Access is required before any data is loaded.")
         st.code(code)
-        st.caption("This request is valid for 10 minutes. Keep this tab open.")
-        st.button("Check approval")
-    if st.button("Request a new code"):
-        st.session_state.clear()
-        st.rerun()
+        st.caption("申请码 10 分钟内有效。请保持当前标签页打开，授权后点击下方按钮。" if chinese else
+                   "This request is valid for 10 minutes. Keep this tab open and check approval here.")
+        st.button("检查授权" if chinese else "Check approval", type="primary")
+    else:
+        st.info("本次申请或会话已过期，请重新申请。" if chinese else
+                "This request or session has expired. Request a new code.")
+    if st.button("申请新代码" if chinese else "Request a new code"):
+        reset_session(st)
     st.stop()
 
 

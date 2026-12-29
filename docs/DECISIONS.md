@@ -192,3 +192,14 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
   Use a post-build publication check only for scheduled reconciliation.
   A manual historical run has no obligation to contain recent live prices.
   The provider importer bounds its own retries and respects rate-limit pauses.
+
+## 2026-12-29 — Localize presentation without changing item identity
+
+- Use the same Valve game token for English and Simplified Chinese, including
+  the original CS2 quality template. Ambiguous or absent terms keep their
+  English identifier. Retain the original market name alongside any translated
+  collisions. A browser switch must not affect a price, batch or timestamp.
+- The Chinese label index is an offline build artifact. The dashboard never
+  downloads translations or sends item names to a translation service.
+  Chinese search matches must be confirmed against the exact database keys
+  using the read-only role. Keep both languages behind session approval.
