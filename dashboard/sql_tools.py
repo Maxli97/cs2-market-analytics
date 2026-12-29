@@ -1,8 +1,11 @@
 """Allowlisted, parameterized PostgreSQL reads; no arbitrary SQL interface."""
 
+from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import os
+from threading import BoundedSemaphore, Lock
+from time import monotonic
 
 
 SEARCH = """SELECT market_hash_name FROM core.dim_item
@@ -39,7 +42,61 @@ AND (rolsuper OR rolcreatedb OR rolcreaterole))
 AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
 WHERE n.nspname IN ('core','marts','ops','staging') AND c.relkind IN ('r','p','v','m')
 AND has_table_privilege(current_user, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
-AS restricted"""
+AS restricted,
+(SELECT batch_id FROM ops.ingestion_batch WHERE status='published' AND tested_at IS NOT NULL
+ ORDER BY batch_key DESC LIMIT 1) AS publication"""
+
+
+# A single dashboard process shares a 40-connection host with Airflow and dbt.
+_SLOTS = BoundedSemaphore(4)
+_WAIT_SECONDS = 0.25
+_CACHE_SECONDS = 30
+_MAX_KEYS = 64
+_MAX_ROWS = 12_000
+_CACHE = OrderedDict()
+_CACHE_LOCK = Lock()
+
+
+def _cache_key(connection, publication, sql, params):
+    # Only cache public projections of immutable scalar values. Provider
+    # revisions advance separately and latest prices expire at query time.
+    if not publication or sql not in (SEARCH, DAILY, HISTORY):
+        return None
+    info = connection.info
+    if sql == HISTORY:
+        name, cutoff, limit = params
+        params = (name, int(cutoff.timestamp()) // _CACHE_SECONDS, limit)
+    return (info.host, info.port, info.dbname, info.user, publication, sql, params)
+
+
+def _cached(key, cutoff):
+    if key is None:
+        return None
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if entry is None:
+            return None
+        expiry, original_cutoff, rows = entry
+        if monotonic() >= expiry or (cutoff is not None and cutoff < original_cutoff):
+            del _CACHE[key]
+            return None
+        _CACHE.move_to_end(key)
+    # The query orders newest first, so discarding the expired tail cannot
+    # hide a more recent row, even when the result was at its SQL row limit.
+    return [row.copy() for row in rows if cutoff is None or row["observed_at"] >= cutoff]
+
+
+def _remember(key, cutoff, rows):
+    if key is None or len(rows) > _MAX_ROWS:
+        return
+    saved = tuple(row.copy() for row in rows)
+    with _CACHE_LOCK:
+        _CACHE[key] = (monotonic() + _CACHE_SECONDS, cutoff, saved)
+        _CACHE.move_to_end(key)
+        size = sum(len(entry[2]) for entry in _CACHE.values())
+        while len(_CACHE) > _MAX_KEYS or size > _MAX_ROWS:
+            _, evicted = _CACHE.popitem(last=False)
+            size -= len(evicted[2])
 
 
 def _bound(value, low, high, label):
@@ -70,6 +127,14 @@ class ReadOnlyTools:
     def _query(self, sql, params=()):
         if self.access_check:
             self.access_check()
+        if not _SLOTS.acquire(timeout=_WAIT_SECONDS):
+            raise TimeoutError("Dashboard query capacity reached")
+        try:
+            return self._read(sql, params)
+        finally:
+            _SLOTS.release()
+
+    def _read(self, sql, params):
         if self.connector is None:
             import psycopg
             from psycopg.rows import dict_row
@@ -82,10 +147,11 @@ class ReadOnlyTools:
                 connect_timeout=5, row_factory=dict_row,
                 options="-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000",
             )
-            connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
         else:
             connection = self.connector()
         with connection:
+            if self.connector is None:
+                connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
             with connection.cursor() as cursor:
                 cursor.execute(ROLE_CHECK)
                 role = cursor.fetchone()
@@ -93,8 +159,15 @@ class ReadOnlyTools:
                     raise PermissionError("Serving requires tested batches and a restricted read-only database role")
                 if self.access_check:
                     self.access_check()
-                cursor.execute(sql, params)
-                rows = cursor.fetchall()
+                key = None
+                if self.connector is None:
+                    key = _cache_key(connection, role.get("publication"), sql, params)
+                cutoff = params[1] if sql == HISTORY else None
+                rows = _cached(key, cutoff)
+                if rows is None:
+                    cursor.execute(sql, params)
+                    rows = cursor.fetchall()
+                    _remember(key, cutoff, rows)
                 if self.access_check:
                     self.access_check()
                 return rows

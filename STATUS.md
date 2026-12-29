@@ -17,6 +17,14 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Public access candidate, 2026-12-29
+
+- Added a loopback reverse proxy configuration, userspace Funnel service,
+  origin checks, query limits, a short publication-aware cache and a browser
+  rerun limit. All 207 offline tests passed. These checks alone do not
+  demonstrate a working public connection. See the deployment result before
+  sharing a URL.
+
 ### Guest browsing and approval for model requests, 2026-12-29
 
 - Replaced the original full-page gate with optional AI approval. Guest

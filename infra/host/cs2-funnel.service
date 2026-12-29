@@ -1,0 +1,27 @@
+[Unit]
+Description=CS2 Tailscale userspace connector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=cs2-funnel
+StateDirectoryMode=0700
+RuntimeDirectory=cs2-funnel
+RuntimeDirectoryMode=0700
+ExecStart=/opt/cs2/funnel/tailscaled --tun=userspace-networking --statedir=/var/lib/cs2-funnel --socket=/run/cs2-funnel/tailscaled.sock --no-logs-no-support
+Restart=on-failure
+RestartSec=8s
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+IPAddressDeny=169.254.169.254/32
+IPAddressDeny=fd00:ec2::254/128
+UMask=0077
+MemoryMax=384M
+
+[Install]
+WantedBy=multi-user.target

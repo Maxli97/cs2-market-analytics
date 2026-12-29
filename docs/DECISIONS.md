@@ -216,3 +216,18 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
   The operator-only command line probes remain explicit diagnostics.
 - Network exposure is a separate decision. This change does not open any
   listener or allow direct database access.
+
+## 2026-12-29 — Public dashboard entry design
+
+- The requested entry is a Tailscale Personal Funnel on the existing daytime
+  host. The connector uses userspace networking. No public database port,
+  security group ingress, new EC2 host or paid domain is part of this design.
+  Preserve the existing UTC−07 operating hours and independent 24-hour collection.
+- Require HTTPS, a host-specific WebSocket origin and a loopback-only proxy
+  with connection limits. Limit reruns on established browser sessions and
+  simultaneous database connections. Cache bounded search and historical
+  results only after checking the role and current publication. Never cache
+  latest asks, eligibility, session permissions, questions or model output.
+- A public hostname allows anyone to view statistics. AI requests still
+  require a separately approved browser session and available project budget.
+  The URL is not an authentication mechanism. Limit shared data accordingly.

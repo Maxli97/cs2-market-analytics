@@ -11,6 +11,7 @@ from dashboard.item_names import item_label, search_items
 from dashboard.project_ai import ProjectAI
 from dashboard.research import answer, daily_table, provider_table, inference_error
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
+from dashboard.traffic import allow_rerun
 
 
 state = st.session_state
@@ -50,6 +51,10 @@ footer{visibility:hidden;}
 </style>""", unsafe_allow_html=True)
 
 st.sidebar.radio("语言 / Language", ["简体中文", "English"], key="ui_language", horizontal=True)
+if not allow_rerun(state):
+    st.warning(t("操作过于频繁，请等 10 秒再试。", "Too many requests. Wait 10 seconds and retry."))
+    st.button(t("重试", "Retry"))
+    st.stop()
 tools = ReadOnlyTools()
 
 
@@ -101,6 +106,7 @@ def read_tool(name, *args):
 with st.sidebar:
     st.markdown(t("### ◈ OpenSkin\n**市场观察**", "### ◈ OpenSkin\n**OBSERVATORY**"))
     st.caption(t("CS2 市场行情分析", "CS2 MARKET INTELLIGENCE"))
+    st.caption(t("开放时间 07:00–19:00（UTC−7）", "Open 07:00–19:00 (UTC−7)"))
     st.divider()
     st.markdown(t("**查询范围**", "**Research workspace**"))
     st.caption(t("五个交易市场 · 全部饰品变体 · 可追溯的采集记录",

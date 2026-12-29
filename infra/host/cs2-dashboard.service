@@ -1,5 +1,5 @@
 [Unit]
-Description=Private CS2 analytics dashboard
+Description=CS2 analytics dashboard on loopback
 After=network-online.target postgresql.service
 Wants=network-online.target
 Requires=postgresql.service
@@ -11,6 +11,9 @@ Group=cs2_dashboard
 WorkingDirectory=/opt/cs2/app
 EnvironmentFile=/etc/cs2/dashboard.env
 Environment=HOME=/var/lib/cs2_dashboard
+Environment=AWS_EC2_METADATA_DISABLED=true
+IPAddressDeny=169.254.169.254/32
+IPAddressDeny=fd00:ec2::254/128
 ExecStart=/opt/cs2/venv/bin/streamlit run /opt/cs2/app/dashboard/app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true --browser.gatherUsageStats false
 Restart=on-failure
 RestartSec=10

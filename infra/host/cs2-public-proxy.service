@@ -1,0 +1,27 @@
+[Unit]
+Description=CS2 loopback-only gateway for Tailscale Funnel
+After=cs2-dashboard.service
+Wants=cs2-dashboard.service
+
+[Service]
+Environment=TZ=UTC
+DynamicUser=yes
+RuntimeDirectory=cs2-public-proxy
+RuntimeDirectoryMode=0700
+ExecStartPre=/opt/cs2/funnel/nginx -t -e stderr -p /run/cs2-public-proxy/ -c /etc/cs2/public-nginx.conf
+ExecStart=/opt/cs2/funnel/nginx -e stderr -p /run/cs2-public-proxy/ -c /etc/cs2/public-nginx.conf
+Restart=on-failure
+RestartSec=8s
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

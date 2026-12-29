@@ -1,5 +1,14 @@
 [client]
 toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[server]
+enableCORS = true
+enableXsrfProtection = true
+enableStaticServing = false
+maxUploadSize = 1
+maxMessageSize = 8
+disconnectedSessionTTL = 45
 
 [theme]
 base = "dark"
