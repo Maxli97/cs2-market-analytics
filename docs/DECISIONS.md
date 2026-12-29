@@ -219,6 +219,9 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
 
 ## 2026-12-29 — Public dashboard entry design
 
+Deferred after feasibility review. Keep the pilot private on its existing
+schedule. The following describes a possible future deployment only.
+
 - The requested entry is a Tailscale Personal Funnel on the existing daytime
   host. The connector uses userspace networking. No public database port,
   security group ingress, new EC2 host or paid domain is part of this design.

@@ -17,13 +17,17 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### Public access candidate, 2026-12-29
+### Public access deferred, 2026-12-29
 
 - Added a loopback reverse proxy configuration, userspace Funnel service,
   origin checks, query limits, a short publication-aware cache and a browser
-  rerun limit. All 207 offline tests passed. These checks alone do not
-  demonstrate a working public connection. See the deployment result before
-  sharing a URL.
+  rerun limit in candidate `5730ac3`. All 207 offline tests and the isolated
+  host dashboard check passed. The candidate did not replace the running app.
+- The owner chose personal use over the existing private SSM tunnel. Verified
+  the desktop loopback listener and the open dashboard. No Tailscale device
+  was enrolled, no public service was started and no inbound rule was changed.
+  Public HTTPS and WebSocket access remain untested. Wait for a new request
+  before resuming public rollout.
 
 ### Guest browsing and approval for model requests, 2026-12-29
 
