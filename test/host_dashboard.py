@@ -14,7 +14,8 @@ def check():
         original = access.active
         with patch.object(access, "active", side_effect=lambda code: original(code, folder)):
             def browser():
-                return AppTest.from_file("dashboard/app.py", default_timeout=40)
+                script = Path(__file__).resolve().parents[1] / "dashboard" / "app.py"
+                return AppTest.from_file(str(script), default_timeout=40)
 
             def denied(session):
                 with patch("dashboard.sql_tools.ReadOnlyTools._query") as query, \

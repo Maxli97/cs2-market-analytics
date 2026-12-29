@@ -39,7 +39,16 @@ them. Existing committed code and historical raw files were retained.
 - Added a pre-query session gate and a shared, time-bounded local project
   ledger. The ledger reserves ten percent and does not measure a personal
   ChatGPT allowance. No API project or external model has been activated.
-  All 147 offline tests passed. Live session acceptance is pending.
+  All 147 offline tests passed. The host AppTest used two independent
+  sessions. Approval of one did not unlock the other. Revocation and logout
+  both blocked subsequent reads. Unapproved sessions triggered zero SQL,
+  research or explanation calls.
+- Updated the existing dashboard with the access guard from `54e7145`.
+  Streamlit health returned ok. Production AppTest showed one request code,
+  no search, metrics or dataframes and zero queries before approval.
+  The service could not write the approval directory. PostgreSQL and
+  Streamlit remained bound to loopback. See the
+  [operator commands](infra/host/README.md#private-dashboard-sessions).
 
 ### Full provider run, 2026-12-29
 
