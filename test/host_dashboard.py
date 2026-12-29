@@ -20,7 +20,7 @@ def check():
             def denied(session):
                 with patch("dashboard.sql_tools.ReadOnlyTools._query") as query, \
                      patch("dashboard.research.answer") as agent, \
-                     patch("dashboard.assistant.explain_docs") as model:
+                     patch("dashboard.project_ai.ProjectAI._request") as model:
                     session.run()
                     assert not session.exception and not session.metric and not session.dataframe
                     assert not session.text_input and len(session.code) == 1

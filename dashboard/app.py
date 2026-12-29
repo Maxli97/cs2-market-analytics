@@ -1,14 +1,13 @@
 """Streamlit market research workspace. Run: streamlit run dashboard/app.py."""
 
 from datetime import timezone
-import os
 
 import streamlit as st
 
-from dashboard.assistant import comparison_answer, explain_docs, price_evidence
+from dashboard.assistant import comparison_answer, price_evidence
 from dashboard.access import active, require_access
-from dashboard.bedrock import APPROVED_MODEL, failure_reason
-from dashboard.research import answer, daily_table, provider_table
+from dashboard.project_ai import ProjectAI
+from dashboard.research import answer, daily_table, provider_table, inference_error
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 
 
@@ -202,23 +201,25 @@ with assistant_tab:
     st.subheader("Answers with evidence.")
     st.caption("Price evidence comes from bounded SQL for the selected item. Documentation retrieval explains the schema and metrics separately.")
     question = st.text_input("Research question", value="How do source freshness and collection timestamps differ?", max_chars=1000)
-    configured = os.environ.get("BEDROCK_MODEL_ID", "").strip() == APPROVED_MODEL
-    use_model = st.checkbox("Use Bedrock for tool selection and documentation (up to two calls)", value=False, disabled=not configured)
+    project_ai = ProjectAI()
+    configured = project_ai.available()
+    opt_in = st.checkbox("Use the project AI for this question", value=False, disabled=not configured)
+    use_model = configured and opt_in
     if not configured:
-        st.caption("Local retrieval mode is active. No language-model request is needed.")
+        st.caption("Project AI is off, busy or at its limit. Local SQL and document search remain available.")
     else:
-        st.caption("Opting in sends your question and retrieved project documentation to Amazon Nova 2 Lite. Do not include sensitive information.")
+        st.caption("Opting in sends your question and relevant documentation to OpenAI, using up to two project requests. Do not include secrets. Prices come from read-only SQL.")
     if st.button("Retrieve evidence", type="primary"):
         verify_access()
         try:
-            result = answer(question, selected, days, tools, use_model)
+            result = answer(question, selected, days, tools, use_model, project_ai=project_ai)
         except Exception:
             st.warning("Unable to verify the answer. Check the question or try again later.")
             st.stop()
         verify_access()
         st.markdown("**SQL evidence · selected item**")
         if result["model_error"]:
-            st.info(f"Bedrock unavailable ({result['model_error']}). Using local rules and SQL. No second call was made.")
+            st.info(f"Project AI unavailable ({result['model_error']}). Using local rules and SQL. No second call was made.")
         st.caption(f"{selected} · {result['tool']} · {result['routing']}")
         st.write(result["answer"])
         if result["rows"]:
@@ -234,10 +235,10 @@ with assistant_tab:
             verify_access()
             try:
                 with st.spinner("Explaining retrieved documentation…"):
-                    explanation = explain_docs(question, snippets)
+                    explanation = project_ai.explain(question, snippets)
                 verify_access()
                 st.markdown("**AI documentation explanation**")
                 st.text(explanation)
                 st.caption("Model-generated prose is explanatory. Market amounts and statuses are authoritative only in the verified SQL evidence above.")
             except Exception as exc:
-                st.info(f"Explanation unavailable ({failure_reason(exc)}). SQL and documentation evidence remain available.")
+                st.info(f"Explanation unavailable ({inference_error(exc)}). SQL and documentation evidence remain available.")

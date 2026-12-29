@@ -78,6 +78,44 @@ The first setup runs one sync/build and starts Streamlit. The script sets
 a new publication awaits validation. Review `/cs2/<stack>/host` in CloudWatch
 for the deployment result. A successful stack alone does not imply a ready app.
 
+## Project inference
+
+The dashboard defaults to local queries. It can opt into a single project
+provider after session approval. No automatic switch to another model or
+paid credit source is implemented. Never add a payment method, purchased
+balance or automatic recharge to a free-only deployment. Provider billing
+may use purchased credits if an operator adds them. The local ledger covers
+this app only and cannot see other applications using an organization grant.
+
+1. Verify an active free-only grant, an unexpired restricted project key with
+   Responses write permission and a key-level hard spend limit. Keep the
+   key and all identifiers on the host. Use the private terminal installer
+   `sudo /usr/bin/python3 infra/host/install_project_key.py` with echo
+   disabled. Never pass a key in an argument or checked-in config.
+2. Provision a root-owned `/etc/cs2/project-ai.json` and `project-ai.key`,
+   mode 0640, group `cs2_dashboard`. The JSON fields are `enabled` and
+   `verified_free_only` (booleans), `project_id`, `start` and `end`
+   (UTC timestamps with whole seconds, end exclusive), and
+   `allocation_microusd` (integer, one million per USD). Keep the interval
+   inside the confirmed grant and key lifetime. Keep the original period
+   and persistent ledger on restarts. Missing or expired settings disable AI.
+3. Before activation initialize the dedicated persistent
+   `/var/lib/cs2_dashboard/project-ai.sqlite` as the dashboard user by
+   calling `dashboard.budget.Budget(path, start, end, allocation_microusd).remaining()`
+   with the approved bounds. Never reset an existing ledger. Each attempt
+   reserves a conservative maximum before sending data. The ledger retains
+   10 percent, accounts conservatively for input, output and cache writes,
+   and shares a monthly 300-attempt ceiling. Review model pricing before
+   configuring another period. Grants never renew in the app automatically.
+4. Use `python -m dashboard.smoke --project-ai` only with approval. It makes
+   one synthetic tool-selection request then checks SQL without sending
+   prices to the model. Default startup never runs this probe. A timeout,
+   HTTP error or invalid usage leaves a period-specific pending marker.
+   Investigate usage and provider status before any manual recovery. Do not
+   discard the reservation for an uncertain request.
+
+## Bedrock diagnostics
+
 For the current deployment, Bedrock requires account eligibility verification.
 The active dashboard has an empty `BEDROCK_MODEL_ID`. Keep the template's
 `Model` parameter empty for new installations pending approval. The original

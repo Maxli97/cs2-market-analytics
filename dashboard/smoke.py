@@ -4,7 +4,8 @@ import argparse
 
 from dashboard.assistant import explain_docs, retrieve_docs, price_evidence
 from dashboard.bedrock import InvalidResponse, failure_reason, require_model
-from dashboard.research import model_route
+from dashboard.research import model_route, answer, inference_error
+from dashboard.project_ai import ProjectAI
 from dashboard.sql_tools import ReadOnlyTools
 
 
@@ -31,11 +32,46 @@ def probe_bedrock(client=None):
     return 0
 
 
+def probe_project():
+    """One opt-in synthetic tool call followed by a local SQL check. No model prose."""
+    project = ProjectAI()
+    if not project.available():
+        print("# PROJECT-AI disabled_or_budget")
+        return 1
+    try:
+        tools = ReadOnlyTools()
+        item = tools.search_items("AK-47", limit=1)[0]["market_hash_name"]
+        before = project.remaining()
+        result = answer("Show the latest observed prices for the selected item.", item, 7,
+                        tools, use_model=True, project_ai=project)
+        if result["model_error"]:
+            print("# PROJECT-AI", result["model_error"])
+            return 1
+        if result["routing"] != "OpenAI tool selection" or result["tool"] != "latest_prices":
+            raise InvalidResponse()
+        def facts(rows):
+            return sorted((r["market"], r["batch_id"], r["raw_ask"], r["currency"],
+                           r["observed_at"], r["source_updated_at"]) for r in rows)
+        if len(result["rows"]) != 5 or facts(result["rows"]) != facts(price_evidence(tools.latest_prices(item))):
+            raise InvalidResponse()
+        print("# PROJECT-AI-READY latest_prices markets=5 ledger_delta_microusd=", before-project.remaining())
+        return 0
+    except Exception as exc:
+        print("# PROJECT-AI", inference_error(exc))
+        return 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bedrock", action="store_true",
+    probes = parser.add_mutually_exclusive_group()
+    probes.add_argument("--bedrock", action="store_true",
                         help="Run only the optional Bedrock probe (up to two billable requests)")
-    if parser.parse_args(argv).bedrock:
+    probes.add_argument("--project-ai", action="store_true",
+                        help="Check project tool selection and SQL (one request)")
+    args = parser.parse_args(argv)
+    if args.project_ai:
+        return probe_project()
+    if args.bedrock:
         return probe_bedrock()
     tools = ReadOnlyTools()
     health = tools.health()

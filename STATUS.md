@@ -16,6 +16,14 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Project inference candidate, 2026-12-29
+
+- Added an opt-in Responses API route for approved sessions. Local SQL
+  execution and retrieval stay independent. A failed request cannot move
+  traffic to Bedrock or another billing path. Live verification pending.
+- All 160 offline tests passed, including session denial, shared reservations,
+  capped calls, expired grants, malformed usage and local fallback.
+
 ### Quote policy and Bedrock verification, 2026-12-29
 
 - Profiled 46 tested hourly batches. At receipt the median source age of

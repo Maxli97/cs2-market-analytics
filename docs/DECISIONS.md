@@ -170,3 +170,13 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
   rollover or paid fallback. Leave inference unavailable without a verified
   grant and a dedicated server-side key. Local tools remain available to
   approved sessions if the budget is exhausted.
+
+## 2026-12-29 — Optional project inference
+
+- Use a restricted project key and a verified, time-bounded promotional
+  allocation for the private dashboard. Keep all account and grant details
+  outside the repository. Never share a personal subscription login.
+- The fixed Responses endpoint receives a question and tool descriptions or
+  a question and selected documentation. The server supplies the SQL parameters.
+  No raw query results go to the model. Explanations require a retrieved source
+  path. Inference defaults off. The local route remains independent.

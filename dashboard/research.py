@@ -5,6 +5,8 @@ import re
 
 from dashboard.assistant import comparison_answer, price_evidence, retrieve_docs
 from dashboard.bedrock import InvalidResponse, failure_reason, require_model, runtime_client
+from dashboard.budget import BudgetUnavailable
+from dashboard.project_ai import ProjectAIError
 from dashboard.sql_tools import exact_amount
 
 
@@ -68,17 +70,31 @@ def model_route(question, client=None):
         raise InvalidResponse() from exc
 
 
-def answer(question, selected, days, tools, use_model=False, client=None):
+def inference_error(exc):
+    if isinstance(exc, BudgetUnavailable):
+        return "budget_or_pause"
+    if isinstance(exc, ProjectAIError):
+        return exc.reason
+    return failure_reason(exc)
+
+
+def answer(question, selected, days, tools, use_model=False, client=None, *, project_ai=None):
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1000 or len(question) > 1000:
         raise ValueError("A question is required")
     name, routing = local_route(question), "local rules"
     model_error = None
     if use_model:
         try:
-            name = model_route(question, client)
-            routing = "Bedrock tool selection"
+            if project_ai is None:
+                name = model_route(question, client)
+                routing = "Bedrock tool selection"
+            else:
+                chosen = project_ai.route(question, TOOLS)
+                if chosen not in TOOLS:
+                    raise InvalidResponse()
+                name, routing = chosen, "OpenAI tool selection"
         except Exception as exc:
-            model_error = failure_reason(exc)
+            model_error = inference_error(exc)
             routing = "local fallback"
     if name == "daily_prices":
         rows = daily_table(tools.daily_prices(selected, days))
