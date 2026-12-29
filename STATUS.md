@@ -23,7 +23,12 @@ them. Existing committed code and historical raw files were retained.
   The complete 47,004-name plan is 475 serial requests. Separate provider
   tables retain request scope, raw wire bytes, revisions and sparse dates.
   The manual DAG has no recurring schedule. Cloud acceptance pending.
-- 113 offline tests passed before the provider candidate release.
+- The isolated host database accepted five requests across three names.
+  The incomplete revision exposed zero rows. Resume published 15 series
+  and 417 points. Repeating the run added nothing. Airflow parsed the DAG.
+- 120 offline tests passed with the dashboard, restoration and routing changes.
+  Candidate release includes bounded daily and hourly tools, optional model
+  routing, gap reporting and an explicit per-day recovery audit.
 
 ### Overnight acceptance on 2026-12-29
 

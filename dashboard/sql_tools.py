@@ -18,6 +18,14 @@ JOIN ops.ingestion_batch b USING (batch_key)
 WHERE i.market_hash_name = %s AND b.observed_at >= %s
 AND b.status = 'published'
 ORDER BY b.observed_at DESC, m.market_code LIMIT %s"""
+DAILY = """SELECT price_date,market_code,observed_sample_count,valid_sample_count,
+missing_sample_count,invalid_sample_count,mean_observed_ask,min_observed_ask,max_observed_ask,
+first_observed_ask,last_observed_ask,first_observed_at,last_observed_at
+FROM marts.daily_prices WHERE market_hash_name=%s AND price_date >= %s
+ORDER BY price_date DESC,market_code LIMIT 1830"""
+PROVIDER = """SELECT market_code,first_day,last_day,revision,request_id,wire_sha256,
+received_at,samples FROM marts.provider_daily
+WHERE market_hash_name=%s ORDER BY market_code LIMIT 5"""
 HEALTH = """SELECT (SELECT count(*) FROM core.dim_item) AS item_count,
 (SELECT count(*) FROM ops.ingestion_batch WHERE status = 'published') AS published_batches,
 (SELECT max(observed_at) FROM ops.ingestion_batch WHERE status = 'published') AS last_observed_at"""
@@ -96,6 +104,23 @@ class ReadOnlyTools:
         limit = _bound(limit, 1, 2000, "limit")
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         return self._query(HISTORY, (name, cutoff, limit))
+
+    def hourly_window(self, name, days):
+        self._name(name)
+        days = _bound(days, 1, 30, "days")
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        # Five markets per slot plus room for a boundary-hour receipt.
+        return self._query(HISTORY, (name, cutoff, 3610))
+
+    def daily_prices(self, name, days=31):
+        self._name(name)
+        days = _bound(days, 1, 366, "days")
+        first = datetime.now(timezone.utc).date() - timedelta(days=days - 1)
+        return self._query(DAILY, (name, first))
+
+    def provider_daily(self, name):
+        self._name(name)
+        return self._query(PROVIDER, (name,))
 
     def health(self):
         rows = self._query(HEALTH)

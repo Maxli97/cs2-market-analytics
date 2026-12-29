@@ -21,6 +21,11 @@ def retrieve_docs(question, root=None, limit=3):
         raise ValueError("Retrieval limit must be between 1 and 5")
     root = Path(root) if root else Path(__file__).resolve().parents[1]
     terms = set(re.findall(r"[a-z]{3,}", question.lower()))
+    for term, keywords in {"时效": "freshness source", "新鲜": "freshness timestamp",
+                           "历史": "history observation", "日均": "daily mean",
+                           "回填": "backfill history", "货币": "currency"}.items():
+        if term in question:
+            terms.update(keywords.split())
     candidates = []
     for relative in DOC_PATHS:
         path = root / relative

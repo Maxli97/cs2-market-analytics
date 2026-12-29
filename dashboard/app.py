@@ -5,7 +5,8 @@ import os
 
 import streamlit as st
 
-from dashboard.assistant import comparison_answer, explain_docs, price_evidence, retrieve_docs
+from dashboard.assistant import explain_docs, price_evidence
+from dashboard.research import answer, daily_table, provider_table
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 
 
@@ -80,7 +81,8 @@ search_col, period_col = st.columns([4, 1])
 with search_col:
     search = st.text_input("Find an item", value="AK-47", max_chars=150, placeholder="Search exact variants, stickers, cases…")
 with period_col:
-    days = st.selectbox("History window", [1, 7, 14, 31], index=1, format_func=lambda value: f"{value} days")
+    days = st.selectbox("History window", [1, 7, 14, 30, 31, 90, 365], index=1,
+                        format_func=lambda value: f"{value} days")
 
 names = []
 if len(search.strip()) >= 2:
@@ -135,7 +137,9 @@ with history_tab:
     st.subheader("Every observation has a time.")
     st.caption("Positive observed USD asks, including quotes with unknown or stale source freshness. This is a listing-observation series, not transaction history.")
     try:
-        history = read_tool("price_history", selected, days)
+        hourly_days = min(days, 30)
+        st.caption(f"Hourly detail covers up to {hourly_days} days. Longer windows use the daily table below.")
+        history = read_tool("hourly_window", selected, hourly_days)
         if history:
             import pandas as pd
             eligible_rows = [row for row in history if row.get("ask_state") == "positive" and row.get("currency") == "USD" and row.get("ask") is not None]
@@ -147,25 +151,56 @@ with history_tab:
                 st.info("No positive USD asks in this window. Missing and invalid states remain available below.")
             table = [{**row, "ask": exact_amount(row.get("ask"))} for row in history]
             st.dataframe(table, use_container_width=True, hide_index=True)
-            st.caption(f"Showing {len(history):,} most recent observations; hard limit 1,500. Expand the window only up to 31 days.")
+            st.caption(f"Showing {len(history):,} most recent observations. Limit 3,610 rows.")
+            if len(history) == 3610:
+                st.warning("This view may be truncated. Choose a shorter window for hourly detail.")
         else:
             st.info("No published observations in this window. Trend analysis needs collected samples; no synthetic history is shown.")
     except Exception as exc:
         st.warning("Historical observations are temporarily unavailable.")
         st.caption(type(exc).__name__)
 
+    st.subheader("Daily observed asks · USD")
+    st.caption(f"Last {days} UTC dates including today. The current day can be partial. Each valid observation has equal weight.")
+    try:
+        daily = daily_table(read_tool("daily_prices", selected, days))
+        if daily:
+            st.dataframe(daily, use_container_width=True, hide_index=True)
+        else:
+            st.info("No observed daily samples in this window.")
+    except Exception:
+        st.warning("Daily observation data is unavailable.")
+    st.subheader("OpenSkin daily history")
+    st.caption("Latest completed provider import, independent of the observation window. Provider prices are separate from live asks. Missing dates remain empty.")
+    try:
+        series = read_tool("provider_daily", selected)
+        if series:
+            st.caption(f"Revision {series[0]['revision']} · {series[0]['first_day']} to {series[0]['last_day']} UTC")
+            st.dataframe(provider_table(series), use_container_width=True, hide_index=True)
+        else:
+            st.info("No completed provider snapshot covers this item.")
+    except Exception:
+        st.warning("Provider history is unavailable.")
+
 with assistant_tab:
     st.subheader("Answers with evidence.")
     st.caption("Price evidence comes from bounded SQL for the selected item. Documentation retrieval explains the schema and metrics separately.")
     question = st.text_input("Research question", value="How do source freshness and collection timestamps differ?", max_chars=1000)
-    use_model = st.checkbox("Add a Bedrock documentation explanation", value=False, disabled=not bool(os.environ.get("BEDROCK_MODEL_ID")))
+    use_model = st.checkbox("Use Bedrock for tool selection and documentation (up to two calls)", value=False, disabled=not bool(os.environ.get("BEDROCK_MODEL_ID")))
     if not os.environ.get("BEDROCK_MODEL_ID"):
         st.caption("Local retrieval mode is active. No language-model request is needed.")
     if st.button("Retrieve evidence", type="primary"):
-        st.markdown("**Verified SQL evidence · selected item**")
-        st.write(comparison_answer(rows))
-        st.dataframe(price_evidence(rows), use_container_width=True, hide_index=True)
-        snippets = retrieve_docs(question)
+        try:
+            result = answer(question, selected, days, ReadOnlyTools(), use_model)
+        except Exception:
+            st.warning("Unable to verify the answer. Check the question or try again later.")
+            st.stop()
+        st.markdown("**SQL evidence · selected item**")
+        st.caption(f"{selected} · {result['tool']} · {result['routing']}")
+        st.write(result["answer"])
+        if result["rows"]:
+            st.dataframe(result["rows"], use_container_width=True, hide_index=True)
+        snippets = result["docs"]
         st.markdown("**Documentation evidence**")
         if not snippets:
             st.info("No matching documentation. Try terms such as freshness, observations, currency, or daily metrics.")

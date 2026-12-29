@@ -1,6 +1,7 @@
 """Catch up published S3 Bronze snapshots into PostgreSQL without fetching prices."""
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -65,6 +66,25 @@ def _read_manifest(s3, bucket, key, hour):
     return manifest, encoded
 
 
+@contextmanager
+def restore_stage(s3, bucket, hour):
+    """Reconstruct an isolated stage without invoking the publication ledger."""
+    manifest, encoded = _read_manifest(s3, bucket, f"{PREFIX}{hour}/manifest.json", hour)
+    raw_key = f"{PREFIX}{hour}/prices.json.gz"
+    raw = _download(s3, bucket, raw_key, MAX_WIRE_BYTES)
+    with tempfile.TemporaryDirectory(prefix="openskin-sync-") as folder:
+        batch = Path(folder) / "bronze"
+        batch.mkdir()
+        (batch / "manifest.json").write_bytes(encoded)
+        (batch / "prices.json.gz").write_bytes(raw)
+        verify_batch(batch, SOURCE_URL)
+        stage, evidence, _ = stage_batch(batch, Path(folder) / "stage",
+                                         live_hour=hour, source_url=SOURCE_URL)
+        evidence["raw_location"] = f"s3://{bucket}/{raw_key}"
+        (stage / "manifest.json").write_text(json.dumps(evidence), encoding="utf-8")
+        yield stage, evidence
+
+
 def _published(connection):
     with connection.cursor() as cursor:
         cursor.execute("""SELECT collection_hour,batch_id,raw_sha256,raw_location
@@ -72,7 +92,8 @@ def _published(connection):
  AND source_mode='live' AND collection_hour IS NOT NULL""", (SOURCE_URL,))
         rows = cursor.fetchall()
     # End the read transaction before the loader's transaction-level ingestion lock.
-    connection.commit()
+    if not connection.autocommit:
+        connection.commit()
     result = {}
     for hour, batch_id, raw_sha, location in rows:
         if hour in result:
@@ -147,19 +168,7 @@ def sync_bronze(s3, connection, bucket, *, start=None, end=None, max_batches=24)
     completed = 0
     for hour in attempted:
         try:
-            manifest, encoded = _read_manifest(s3, bucket, manifests[hour], hour)
-            raw_key = f"{PREFIX}{hour}/prices.json.gz"
-            raw = _download(s3, bucket, raw_key, MAX_WIRE_BYTES)
-            with tempfile.TemporaryDirectory(prefix="openskin-sync-") as folder:
-                batch = Path(folder) / "bronze"
-                batch.mkdir()
-                (batch / "manifest.json").write_bytes(encoded)
-                (batch / "prices.json.gz").write_bytes(raw)
-                verify_batch(batch, SOURCE_URL)
-                stage, staging_manifest, _ = stage_batch(batch, Path(folder) / "stage",
-                                                        live_hour=hour, source_url=SOURCE_URL)
-                staging_manifest["raw_location"] = f"s3://{bucket}/{raw_key}"
-                (stage / "manifest.json").write_text(json.dumps(staging_manifest), encoding="utf-8")
+            with restore_stage(s3, bucket, hour) as (stage, _):
                 result = load_stage(stage, connection)
                 completed += 1
                 if result["skipped"]:
@@ -191,7 +200,9 @@ def main():
     except Exception as exc:
         parser.exit(1, f"Bronze sync failed: {type(exc).__name__}\n")
     print(json.dumps(result, sort_keys=True))
-    return 1 if result["errors"] else 0
+    if result["errors"]:
+        return 1
+    return 3 if result["missing_hours"] or result["remaining"] else 0
 
 
 if __name__ == "__main__":

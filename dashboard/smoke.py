@@ -11,8 +11,11 @@ def main():
     if health["published_batches"]:
         item = tools.search_items("AK-47", limit=1)[0]["market_hash_name"]
         latest = tools.latest_prices(item)
-        if len(price_evidence(latest)) != 5 or not tools.price_history(item, days=31, limit=5):
+        if len(price_evidence(latest)) != 5 or not tools.price_history(item, days=30, limit=5):
             raise RuntimeError("Dashboard query acceptance failed")
+        if not tools.daily_prices(item, days=31):
+            raise RuntimeError("Daily evidence missing")
+        tools.provider_daily(item)
         print("# CS2-READER-READY five markets, history and read-only checks")
     question = "How do source freshness and observation time differ?"
     docs = retrieve_docs(question)

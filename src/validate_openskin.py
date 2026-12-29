@@ -1,4 +1,4 @@
-"""Read-only OpenSkin discovery. Python standard library + curl; no AWS calls."""
+"""Read-only OpenSkin discovery. Python standard library HTTPS; no AWS calls."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -8,9 +8,10 @@ import hashlib
 import json
 import math
 from pathlib import Path
-import subprocess
+import http.client
+import io
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 
 MARKETS = ("steam", "skinport", "buff", "youpin", "csfloat")
@@ -95,25 +96,32 @@ class Probe:
             url += "?" + urlencode(params)
         raw = self.output / f"{label}.body"
         headers = self.output / f"{label}.headers"
-        command = ["curl.exe", "--silent", "--show-error", "--location", "--max-time", "90",
-                   "--max-filesize", "157286400", "--user-agent", "Mozilla/5.0",
-                   "--header", "Accept-Encoding: gzip", "--dump-header", str(headers),
-                   "--output", str(raw), "--write-out", "%{json}"]
-        if body is not None:
-            request_file = self.output / f"{label}.request.json"
-            request_file.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
-            command += ["--header", "Content-Type: application/json", "--data-binary", f"@{request_file}"]
-        command.append(url)
-        process = subprocess.run(command, capture_output=True, text=True, timeout=100)
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+            raise ValueError("Expected HTTPS without credentials")
+        method = "POST" if body is not None else "GET"
+        payload = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
+        if payload is not None:
+            (self.output / f"{label}.request.json").write_bytes(payload)
+        path = parts.path or "/"
+        if parts.query:
+            path += "?" + parts.query
+        start = time.monotonic()
+        connection = http.client.HTTPSConnection(parts.hostname, parts.port, timeout=90)
         try:
-            metrics = json.loads(process.stdout)
-        except json.JSONDecodeError:
-            metrics = {}
-        record = {"label": label, "url": url, "method": "POST" if body is not None else "GET",
-                  "requested_at_utc": requested_at,
-                  "curl_exit_code": process.returncode, "http_status": metrics.get("http_code"),
-                  "elapsed_seconds": metrics.get("time_total"), "download_bytes": metrics.get("size_download"),
-                  "error": process.stderr.strip() or None}
+            connection.request(method, path, payload, {"User-Agent": "Mozilla/5.0",
+                               "Content-Type": "application/json", "Accept-Encoding": "gzip"})
+            response = connection.getresponse()
+            wire = response.read(157286401)
+            if len(wire) > 157286400:
+                raise ValueError("Response exceeds wire limit")
+            raw.write_bytes(wire)
+            headers.write_text(str(response.headers), encoding="utf-8")
+            record = {"label": label, "url": url, "method": method,
+                      "requested_at_utc": requested_at, "http_status": response.status,
+                      "elapsed_seconds": time.monotonic() - start, "download_bytes": len(wire)}
+        finally:
+            connection.close()
         self.requests.append(record)
         payload = None
         if raw.exists():
@@ -121,7 +129,12 @@ class Probe:
             record["body_sha256"] = hashlib.sha256(wire).hexdigest()
             record["saved_body_bytes"] = len(wire)
             try:
-                decoded = gzip.decompress(wire) if wire.startswith(b"\x1f\x8b") else wire
+                decoded = wire
+                if wire.startswith(b"\x1f\x8b"):
+                    with gzip.GzipFile(fileobj=io.BytesIO(wire)) as stream:
+                        decoded = stream.read(262144001)
+                    if len(decoded) > 262144000:
+                        raise ValueError("Response exceeds decoded limit")
                 record["decoded_bytes"] = len(decoded)
                 record["gzip_body"] = wire.startswith(b"\x1f\x8b")
                 payload = json.loads(decoded)
@@ -135,7 +148,7 @@ class Probe:
                                  if ":" in line and line.split(":", 1)[0].lower() in allowed}
         print(f"{label}: HTTP {record['http_status']}, {record.get('download_bytes')} bytes", flush=True)
         time.sleep(0.25)
-        if process.returncode or record["http_status"] == 429:
+        if record["http_status"] == 429:
             raise RuntimeError(f"Request stopped: {label}; see saved request metrics")
         return payload if record["http_status"] == 200 else None
 
@@ -188,7 +201,7 @@ def main():
                                          and report.get("catalog_total_matches_bulk") is True
                                          and report.get("batch_returned_names") is not None
                                          and set(report["batch_returned_names"]) == set(names))
-    except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+    except (RuntimeError, OSError, ValueError, KeyError, http.client.HTTPException) as exc:
         report["run_completed"] = False
         report["failure"] = str(exc)
     finally:

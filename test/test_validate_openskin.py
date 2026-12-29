@@ -1,9 +1,8 @@
 import unittest
 import gzip
-import json
 from pathlib import Path
 import tempfile
-from types import SimpleNamespace
+from unittest.mock import Mock
 from unittest.mock import patch
 
 from src.validate_openskin import Probe, positive_number, profile_fields, summarize_bulk
@@ -49,12 +48,9 @@ class ValidationTests(unittest.TestCase):
             decoded = b'{"error":"not found"}'
             wire = gzip.compress(decoded)
 
-            def respond(command, **kwargs):
-                Path(command[command.index("--output") + 1]).write_bytes(wire)
-                Path(command[command.index("--dump-header") + 1]).write_text("Content-Encoding: gzip\n")
-                return SimpleNamespace(returncode=0, stderr="", stdout=json.dumps({"http_code": 404, "size_download": len(wire)}))
-
-            with patch("src.validate_openskin.subprocess.run", side_effect=respond), patch("src.validate_openskin.time.sleep"):
+            with patch("src.validate_openskin.http.client.HTTPSConnection") as conn, patch("src.validate_openskin.time.sleep"):
+                conn.return_value.getresponse.return_value = Mock(
+                    status=404, headers="Content-Encoding: gzip", read=Mock(return_value=wire))
                 self.assertIsNone(probe.request("unknown", "/v1/prices"))
             self.assertEqual(probe.requests[0]["decoded_bytes"], len(decoded))
             self.assertEqual(probe.requests[0]["saved_body_bytes"], len(wire))
@@ -63,8 +59,8 @@ class ValidationTests(unittest.TestCase):
     def test_rate_limit_stops_requests(self):
         with tempfile.TemporaryDirectory() as folder:
             probe = Probe(Path(folder), "https://example.test")
-            response = SimpleNamespace(returncode=0, stderr="", stdout='{"http_code":429}')
-            with patch("src.validate_openskin.subprocess.run", return_value=response), patch("src.validate_openskin.time.sleep"):
+            with patch("src.validate_openskin.http.client.HTTPSConnection") as conn, patch("src.validate_openskin.time.sleep"):
+                conn.return_value.getresponse.return_value = Mock(status=429, headers="", read=Mock(return_value=b"{}"))
                 with self.assertRaises(RuntimeError):
                     probe.request("limited", "/health")
             self.assertEqual(probe.requests[0]["http_status"], 429)
