@@ -7,8 +7,8 @@ Last verified: 2026-12-29 (UTC).
 V1 — The AWS pilot is in progress. The budget, hourly ingest and analytics
 stacks reached CREATE_COMPLETE in us-east-1. The first scheduled cloud batch,
 database publication, two DAG runs and private dashboard checks passed.
-Bedrock inference is blocked by account verification. Two overnight cycles
-passed. V1 acceptance remains open.
+Two overnight cycles passed. The private dashboard now supports opt-in OpenAI
+tool selection. Bedrock remains disabled. V1 acceptance remains open.
 
 The eight handoff files were absent in the actual clean workspace at
 fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuilding
@@ -16,11 +16,20 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### Project inference candidate, 2026-12-29
+### Project inference verification, 2026-12-29
 
 - Added an opt-in Responses API route for approved sessions. Local SQL
   execution and retrieval stay independent. A failed request cannot move
-  traffic to Bedrock or another billing path. Live verification pending.
+  traffic to Bedrock or another model. Deployed selected application files
+  from `447b232` after checking the code digest and session isolation.
+- A single approved live GPT-6 Luna call selected `latest_prices` for a
+  synthetic question. All five raw market records matched an independent
+  local SQL read. The project ledger settled one reservation. No market
+  rows were sent to the model. Cited model prose has mock coverage only.
+- Streamlit health passed on loopback. The approved-session model checkbox
+  was enabled and unchecked. A simulated unavailable budget disabled it,
+  retained the local evidence tables and made zero provider requests.
+  Private session denial, isolation, revocation and logout checks passed.
 - All 160 offline tests passed, including session denial, shared reservations,
   capped calls, expired grants, malformed usage and local fallback.
 
@@ -40,13 +49,13 @@ them. Existing committed code and historical raw files were retained.
   Streamlit health, eight metrics and the read-only assistant checks passed.
 - One authorized Nova 2 Lite tool selection probe returned the account-level
   corporate customer verification requirement. No second request was sent.
-  The live model setting remains disabled. No support case was opened.
+  The Bedrock setting remains disabled. No support case was opened.
 
 ### Private sessions and local spending guard, 2026-12-29
 
 - Added a pre-query session gate and a shared, time-bounded local project
   ledger. The ledger reserves ten percent and does not measure a personal
-  ChatGPT allowance. No API project or external model has been activated.
+  ChatGPT allowance. These checks preceded the project inference release.
   All 147 offline tests passed. The host AppTest used two independent
   sessions. Approval of one did not unlock the other. Revocation and logout
   both blocked subsequent reads. Unapproved sessions triggered zero SQL,
@@ -291,7 +300,8 @@ remain local and must not be uploaded to GitHub.
   Verify correction recovery and obtain approval before live removal.
 - Continue monitoring hourly coverage and growth. Check actual charges and
   storage before any extension. End-of-trial schedules do not remove storage.
-- Keep inference disabled while Bedrock requires account-owner verification.
+- Keep Bedrock disabled while it requires account-owner verification.
+  Confirm a new free-only grant before renewing project inference.
   Do not change the account plan or add a paid provider without approval.
 - Verify fees and execution terms before interpreting asks as trade prices.
   Collection success alone cannot make an old source quote fresh.

@@ -21,9 +21,9 @@ BRONZE_BUCKET=approved-bucket AWS_DEFAULT_REGION=us-east-1 \
 
 `BEDROCK_MODEL_ID` is optional. The dashboard counts at most 300 model
 attempts per UTC calendar month per persistent dashboard home, including
-explicit probes. Startup checks are offline with respect to Bedrock. This application limit does not cap
-AWS billing. Questions and documentation excerpts are sent to the US Nova 2
-Lite profile only on request. Market evidence is displayed directly from SQL.
+explicit probes. Startup checks do not invoke either model. The optional
+dashboard provider uses project-scoped OpenAI access. Bedrock is isolated
+to explicit diagnostics. Market evidence is displayed directly from SQL.
 Unix peer authentication maps `cs2_loader` and `cs2_dashboard` OS identities to
 the matching PostgreSQL roles. PostgreSQL listens locally. The loader owns the
 analytics and Airflow metadata databases. The dashboard role receives SELECT,

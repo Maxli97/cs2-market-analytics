@@ -31,7 +31,8 @@ This roadmap does not authorize AWS deployment.
 - [x] Reconstruct a full live UTC day from S3 and reconcile daily statistics.
 - [ ] Review live retention eligibility and correction handling before enabling cleanup.
 - [x] Bounded SQL routing, documentation retrieval and simulated Bedrock tool selection.
-- [ ] Verify model tool calling and grounded explanations against a live eligible model.
+- [x] Verify live project model tool selection against SQL and simulate budget exhaustion.
+- [ ] Verify a cited documentation explanation against a live eligible model.
 - [ ] Integration tests, failure/replay checks, deployment review and approval.
 
 ### Proposal effort breakdown

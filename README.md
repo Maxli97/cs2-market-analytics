@@ -27,7 +27,8 @@ architecture, data modeling, and analytical processing.
 Two overnight cycles reconciled 45 hourly snapshots with no missing slots.
 [PostgreSQL and dbt](warehouse/README.md), the hourly and replay DAGs, read-only
 Streamlit queries and local documentation retrieval passed pilot checks.
-Bedrock inference is disabled pending provider verification. See
+Approved sessions can opt into [OpenAI tool selection](infra/host/README.md#project-inference).
+The service defaults to local queries. Bedrock remains disabled. See
 [STATUS.md](STATUS.md) for verified deployments and remaining checks.
 
 The [12-hour EC2 pilot](docs/AWS_COST_ESTIMATE.md) keeps hourly collection
@@ -56,7 +57,8 @@ The target design was aligned with the revised
 - [ ] Verify failure email delivery via SNS
 - [x] Streamlit item search, raw market observations and historical queries
 - [x] Shared read-only SQL tools with bounded queries
-- [ ] AI Agent tool calling and RAG for schema/metric documentation
+- [x] Live AI tool selection, bounded SQL execution and local document retrieval
+- [ ] Live verification of a cited documentation explanation
 - [ ] Local integration testing and approval-gated AWS deployment
 
 ### V2 — Advanced Query & Market Analytics
