@@ -1,10 +1,10 @@
 """Tools receive only the selected item and validated UI bounds. No generated SQL."""
 from datetime import timedelta
 import os
-from pathlib import Path
 import re
 
-from dashboard.assistant import comparison_answer, price_evidence, reserve_request, retrieve_docs
+from dashboard.assistant import comparison_answer, price_evidence, retrieve_docs
+from dashboard.bedrock import InvalidResponse, failure_reason, require_model, runtime_client
 from dashboard.sql_tools import exact_amount
 
 
@@ -46,37 +46,39 @@ def local_route(question):
 
 def model_route(question, client=None):
     model = os.environ.get("BEDROCK_MODEL_ID", "").strip()
-    if not model:
-        raise ValueError("No configured model")
+    if client is None or not model:
+        model = require_model()
     if client is None:
-        import boto3
-        from botocore.config import Config
-        reserve_request(Path.home() / ".cs2-model-requests.sqlite")
-        client = boto3.client("bedrock-runtime", config=Config(
-            connect_timeout=5, read_timeout=20, retries={"total_max_attempts": 1}))
+        client = runtime_client()
     specs = [{"toolSpec": {"name": name, "description": desc,
-              "inputSchema": {"json": {"type": "object", "properties": {},
-                                       "additionalProperties": False}}}} for name, desc in TOOLS.items()]
+              "inputSchema": {"json": {"type": "object", "properties": {}}}}} for name, desc in TOOLS.items()]
     response = client.converse(
         modelId=model, messages=[{"role": "user", "content": [{"text": question}]}],
         system=[{"text": "Choose one evidence tool. The application supplies all arguments. Return no prices."}],
         toolConfig={"tools": specs, "toolChoice": {"any": {}}},
         inferenceConfig={"maxTokens": 160, "temperature": 0})
-    calls = [b["toolUse"] for b in response["output"]["message"]["content"] if "toolUse" in b]
-    if len(calls) != 1 or calls[0]["name"] not in TOOLS or calls[0]["input"] != {}:
-        raise ValueError("Unsafe tool response")
-    return calls[0]["name"]
+    try:
+        blocks = response["output"]["message"]["content"]
+        calls = [block["toolUse"] for block in blocks if "toolUse" in block]
+        if (response.get("stopReason", "tool_use") != "tool_use" or len(calls) != 1
+                or calls[0]["name"] not in TOOLS or calls[0]["input"] != {}):
+            raise InvalidResponse()
+        return calls[0]["name"]
+    except (KeyError, TypeError) as exc:
+        raise InvalidResponse() from exc
 
 
 def answer(question, selected, days, tools, use_model=False, client=None):
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1000 or len(question) > 1000:
         raise ValueError("A question is required")
     name, routing = local_route(question), "local rules"
+    model_error = None
     if use_model:
         try:
             name = model_route(question, client)
             routing = "Bedrock tool selection"
-        except Exception:
+        except Exception as exc:
+            model_error = failure_reason(exc)
             routing = "local fallback"
     if name == "daily_prices":
         rows = daily_table(tools.daily_prices(selected, days))
@@ -92,5 +94,5 @@ def answer(question, selected, days, tools, use_model=False, client=None):
         message, rows = comparison_answer(raw), price_evidence(raw)
     if not rows:
         message = "No matching SQL evidence is available."
-    return {"tool": name, "routing": routing, "answer": message, "rows": rows,
+    return {"tool": name, "routing": routing, "model_error": model_error, "answer": message, "rows": rows,
             "docs": retrieve_docs(question)}

@@ -20,8 +20,8 @@ BRONZE_BUCKET=approved-bucket AWS_DEFAULT_REGION=us-east-1 \
 ```
 
 `BEDROCK_MODEL_ID` is optional. The dashboard counts at most 300 model
-attempts per UTC calendar month per persistent dashboard home, including a
-synthetic startup check when enabled. This application limit does not cap
+attempts per UTC calendar month per persistent dashboard home, including
+explicit probes. Startup checks are offline with respect to Bedrock. This application limit does not cap
 AWS billing. Questions and documentation excerpts are sent to the US Nova 2
 Lite profile only on request. Market evidence is displayed directly from SQL.
 Unix peer authentication maps `cs2_loader` and `cs2_dashboard` OS identities to
@@ -52,8 +52,13 @@ for the deployment result. A successful stack alone does not imply a ready app.
 For the current deployment, Bedrock requires account eligibility verification.
 The active dashboard has an empty `BEDROCK_MODEL_ID`. Keep the template's
 `Model` parameter empty for new installations pending approval. The original
-host launch template still records the attempted model. A rebuild using the
-old parameter would attempt a documentation smoke test again.
+host launch template still records the attempted model. After AWS confirms
+eligibility, use the dashboard identity, persistent HOME and approved model
+`us.amazon.nova-2-lite-v1:0` for `python -m dashboard.smoke --bedrock`.
+This opt-in check requires successful tool selection followed by an explanation
+citing a supplied source. It consumes up to two attempts. A failure such as
+`account_verification` leaves local SQL and retrieval available. Keep model
+selection off until the probe succeeds. Never print secrets or prompts in logs.
 
 Airflow 2.11.0 has a separate `/opt/cs2/airflow-venv` installed using its Python
 3.12 constraints. Its metadata uses PostgreSQL database `airflow`. Migrations

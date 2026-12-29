@@ -5,7 +5,8 @@ import os
 
 import streamlit as st
 
-from dashboard.assistant import explain_docs, price_evidence
+from dashboard.assistant import comparison_answer, explain_docs, price_evidence
+from dashboard.bedrock import APPROVED_MODEL, failure_reason
 from dashboard.research import answer, daily_table, provider_table
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 
@@ -36,8 +37,8 @@ def timestamp(value):
     return value.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC") if hasattr(value, "astimezone") else str(value)
 
 
-@st.cache_data(ttl=45, show_spinner=False)
 def read_tool(name, *args):
+    # Every rerun rechecks the publication gate and the database clock.
     return getattr(ReadOnlyTools(), name)(*args)
 
 
@@ -51,9 +52,7 @@ with st.sidebar:
     st.markdown("**Data principles**")
     st.caption("Asks are listings, not executed sales. Missing values remain missing. Source age and collection age are separate.")
     st.caption("All timestamps UTC. No project-side currency conversion.")
-    if st.button("Refresh evidence", use_container_width=True):
-        st.cache_data.clear()
-        st.rerun()
+    st.button("Refresh evidence", use_container_width=True)
     st.divider()
     st.caption("PORTFOLIO / DATA ENGINEERING\n\nPython · PostgreSQL · dbt · Airflow · AWS")
 
@@ -106,7 +105,10 @@ except Exception as exc:
 market_tab, history_tab, assistant_tab = st.tabs(["Market overview", "Observation history", "Research assistant"])
 with market_tab:
     st.subheader(selected)
-    st.caption("Latest published observations · Raw asks remain visible even when freshness is unverified.")
+    st.write(comparison_answer(rows))
+    if rows:
+        st.caption(f"Checked at {timestamp(rows[0]['checked_at'])} · Refresh to recheck. "
+                   "Eligibility uses project age limits. Prices may have changed since observation.")
     by_market = {row["market_code"]: row for row in rows}
     columns = st.columns(5)
     for column, code, label in zip(columns, ("steam", "skinport", "buff", "youpin", "csfloat"), ("STEAM", "SKINPORT", "BUFF163", "YOUPIN", "CSFLOAT")):
@@ -120,15 +122,18 @@ with market_tab:
             st.metric(f"Raw ask · {row.get('currency') or 'currency unknown'}", exact_amount(row.get("ask")))
             usable = row.get("usable_ask") is not None
             if usable:
-                st.success("Fresh comparison eligible")
+                st.success("Within project limits")
+                st.caption(f"Eligible through {timestamp(row['eligible_until'])}")
             else:
                 st.caption(f"Comparison withheld · {row.get('freshness_status') or 'unknown'} · {row.get('ask_state') or 'missing'}")
+            limit = row.get("source_freshness_seconds")
+            st.caption(f"Source limit · {limit // 60} min" if limit else "Source limit unverified")
             st.caption("SOURCE UPDATED")
             st.write(timestamp(row.get("source_updated_at")))
             st.caption("COLLECTED")
             st.write(timestamp(row.get("observed_at")))
     eligible = sum(row.get("usable_ask") is not None for row in rows)
-    st.caption(f"{eligible} of 5 markets currently meet configured comparison rules. A newly collected quote can still contain old source data.")
+    st.caption(f"{eligible} of 5 markets qualified at this check. Collection must also be within two hours.")
     with st.expander("Exact amounts & batch provenance"):
         st.dataframe(price_evidence(rows), use_container_width=True, hide_index=True)
         st.caption("Amounts above are exact database decimals. No FX conversion, fees adjustment, or sale-price inference is applied.")
@@ -186,9 +191,12 @@ with assistant_tab:
     st.subheader("Answers with evidence.")
     st.caption("Price evidence comes from bounded SQL for the selected item. Documentation retrieval explains the schema and metrics separately.")
     question = st.text_input("Research question", value="How do source freshness and collection timestamps differ?", max_chars=1000)
-    use_model = st.checkbox("Use Bedrock for tool selection and documentation (up to two calls)", value=False, disabled=not bool(os.environ.get("BEDROCK_MODEL_ID")))
-    if not os.environ.get("BEDROCK_MODEL_ID"):
+    configured = os.environ.get("BEDROCK_MODEL_ID", "").strip() == APPROVED_MODEL
+    use_model = st.checkbox("Use Bedrock for tool selection and documentation (up to two calls)", value=False, disabled=not configured)
+    if not configured:
         st.caption("Local retrieval mode is active. No language-model request is needed.")
+    else:
+        st.caption("Opting in sends your question and retrieved project documentation to Amazon Nova 2 Lite. Do not include sensitive information.")
     if st.button("Retrieve evidence", type="primary"):
         try:
             result = answer(question, selected, days, ReadOnlyTools(), use_model)
@@ -196,6 +204,8 @@ with assistant_tab:
             st.warning("Unable to verify the answer. Check the question or try again later.")
             st.stop()
         st.markdown("**SQL evidence · selected item**")
+        if result["model_error"]:
+            st.info(f"Bedrock unavailable ({result['model_error']}). Using local rules and SQL. No second call was made.")
         st.caption(f"{selected} · {result['tool']} · {result['routing']}")
         st.write(result["answer"])
         if result["rows"]:
@@ -207,12 +217,12 @@ with assistant_tab:
         for snippet in snippets:
             with st.expander(f"{snippet['source']} · passage {snippet['section']}", expanded=True):
                 st.markdown(snippet["text"])
-        if use_model:
+        if use_model and not result["model_error"] and snippets:
             try:
                 with st.spinner("Explaining retrieved documentation…"):
                     explanation = explain_docs(question, snippets)
                 st.markdown("**AI documentation explanation**")
-                st.write(explanation)
+                st.text(explanation)
                 st.caption("Model-generated prose is explanatory. Market amounts and statuses are authoritative only in the verified SQL evidence above.")
-            except Exception:
-                st.info("The optional explanation is unavailable. SQL and documentation evidence remain available.")
+            except Exception as exc:
+                st.info(f"Explanation unavailable ({failure_reason(exc)}). SQL and documentation evidence remain available.")

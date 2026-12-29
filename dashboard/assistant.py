@@ -4,13 +4,14 @@ import json
 import os
 from pathlib import Path
 import re
-import sqlite3
-from datetime import datetime, timezone
+from decimal import Decimal
 
+from dashboard.bedrock import InvalidResponse, require_model, reserve_request, runtime_client
 from dashboard.sql_tools import exact_amount
 
 
-DOC_PATHS = ("docs/DATA_MODEL.md", "docs/DECISIONS.md", "docs/LOCAL_INGESTION.md", "README.md")
+DOC_PATHS = ("docs/FRESHNESS.md", "docs/DATA_MODEL.md", "docs/DECISIONS.md",
+             "docs/LOCAL_INGESTION.md", "README.md")
 
 
 def retrieve_docs(question, root=None, limit=3):
@@ -50,6 +51,10 @@ def price_evidence(rows):
                          "ask_state": row.get("ask_state"),
                          "usable_ask": exact_amount(row.get("usable_ask")),
                          "freshness_status": row.get("freshness_status"),
+                         "source_limit_s": row.get("source_freshness_seconds"),
+                         "receipt_limit_s": row.get("observation_freshness_seconds"),
+                         "checked_at": str(row.get("checked_at") or "—"),
+                         "eligible_until": str(row.get("eligible_until") or "—"),
                          "observed_at": str(row.get("observed_at")),
                          "source_updated_at": str(row.get("source_updated_at")),
                          "batch_id": row.get("batch_id")})
@@ -58,30 +63,30 @@ def price_evidence(rows):
 
 def comparison_answer(rows):
     """A deterministic tool-grounded answer; stale/unknown raw asks never win rankings."""
-    comparable = [row for row in rows[:5] if row.get("usable_ask") is not None
-                  and row.get("freshness_status") == "fresh" and row.get("currency") == "USD"
-                  and row["usable_ask"] > 0]
+    comparable = []
+    for row in rows[:5]:
+        amount = row.get("usable_ask")
+        if (row.get("freshness_status") == "fresh" and row.get("currency") == "USD"
+                and row.get("present_in_latest_batch") is True and row.get("trusted_receipt") is True
+                and isinstance(amount, Decimal) and amount.is_finite() and amount > 0
+                and amount == row.get("ask") and row.get("ask_state") == "positive"
+                and row.get("checked_at") is not None and row.get("eligible_until") is not None
+                and row["checked_at"] <= row["eligible_until"]):
+            comparable.append(row)
     if not comparable:
-        return "No fresh comparable USD asks are available for the selected item. Raw observed amounts are shown with their source timing and status below."
-    best = min(comparable, key=lambda row: row["usable_ask"])
-    return (f"The lowest eligible observed ask is {exact_amount(best['usable_ask'])} USD "
-            f"on {best['market_code']}, across {len(comparable)} eligible markets. "
-            "This is an observed listing ask; fees and executed sales are not inferred.")
-
-
-def reserve_request(path, limit=300):
-    """Count attempts before a billable request, across all local dashboard sessions."""
-    month = datetime.now(timezone.utc).strftime("%Y-%m")
-    db = sqlite3.connect(path, timeout=3)
-    try:
-        with db:
-            db.execute("CREATE TABLE IF NOT EXISTS usage(month TEXT PRIMARY KEY, calls INTEGER NOT NULL)")
-            db.execute("INSERT OR IGNORE INTO usage VALUES (?,0)", (month,))
-            row = db.execute("UPDATE usage SET calls=calls+1 WHERE month=? AND calls<?", (month, limit))
-            if row.rowcount != 1:
-                raise RuntimeError("Monthly pilot request limit reached")
-    finally:
-        db.close()
+        return "No comparable USD asks meet the project age limits at this check. Raw observations remain available."
+    if (len({r["market_code"] for r in comparable}) != len(comparable)
+            or len({r["batch_id"] for r in comparable}) != 1
+            or len({r["market_hash_name"] for r in comparable}) != 1
+            or len({r["checked_at"] for r in comparable}) != 1):
+        return "Inconsistent evidence. Comparison withheld."
+    minimum = min(row["usable_ask"] for row in comparable)
+    markets = ", ".join(sorted(r["market_code"] for r in comparable if r["usable_ask"] == minimum))
+    if len(comparable) == 1:
+        return (f"Only {markets} meets the project limits at {exact_amount(minimum)} USD. "
+                "A comparison requires at least two eligible markets.")
+    return (f"The lowest observed ask among {len(comparable)} eligible markets is "
+            f"{exact_amount(minimum)} USD on {markets}. Fees and execution are unverified.")
 
 
 def explain_docs(question, snippets, client=None):
@@ -94,11 +99,8 @@ def explain_docs(question, snippets, client=None):
     if not snippets:
         return "No supporting documentation was retrieved."
     if client is None:
-        import boto3
-        from botocore.config import Config
-        reserve_request(Path.home() / ".cs2-model-requests.sqlite")
-        client = boto3.client("bedrock-runtime", config=Config(
-            connect_timeout=5, read_timeout=20, retries={"total_max_attempts": 1}))
+        model_id = require_model()
+        client = runtime_client()
     context = [{"source": row["source"], "text": row["text"][:1800]} for row in snippets[:3]]
     response = client.converse(
         modelId=model_id,
@@ -112,4 +114,8 @@ def explain_docs(question, snippets, client=None):
         inferenceConfig={"maxTokens": 500, "temperature": 0},
     )
     blocks = response.get("output", {}).get("message", {}).get("content", [])
-    return "\n".join(block["text"] for block in blocks if "text" in block)[:4000]
+    text = "\n".join(block["text"] for block in blocks if "text" in block).strip()[:4000]
+    if (response.get("stopReason") not in (None, "end_turn")
+            or not any(doc["source"] in text for doc in context)):
+        raise InvalidResponse()
+    return text

@@ -8,7 +8,8 @@ import os
 SEARCH = """SELECT market_hash_name FROM core.dim_item
 WHERE market_hash_name ILIKE %s ESCAPE '\\' ORDER BY market_hash_name LIMIT %s"""
 LATEST = """SELECT market_hash_name, market_code, ask, bid, currency, ask_state, usable_ask,
-freshness_status, observed_at, source_updated_at, batch_id
+freshness_status, observed_at, source_updated_at, batch_id, checked_at, eligible_until,
+source_freshness_seconds, observation_freshness_seconds, present_in_latest_batch, trusted_receipt
 FROM marts.market_prices WHERE market_hash_name = %s ORDER BY market_code LIMIT 5"""
 HISTORY = """SELECT b.observed_at, h.source_updated_at, m.market_code,
 h.ask, h.currency, h.ask_state, b.batch_id

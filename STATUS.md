@@ -16,6 +16,18 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Quote policy and Bedrock candidate, 2026-12-29
+
+- Profiled 46 tested hourly batches. At receipt the median source age of
+  positive USD asks was 9 minutes for Skinport, 32 for CSFloat, 36 for
+  Buff and YouPin, and 1,569 for Steam. All positive USD asks carried a
+  source time. None was more than five minutes ahead of its receipt.
+- The owner approved the [listing-ask policy](docs/FRESHNESS.md).
+  134 offline tests passed. Host validation of the candidate is pending.
+- One authorized Nova 2 Lite tool selection probe returned the account-level
+  corporate customer verification requirement. No second request was sent.
+  The live model setting remains disabled. No support case was opened.
+
 ### Full provider run, 2026-12-29
 
 - Airflow completed `daily_20261228_v1` on its first task attempt from

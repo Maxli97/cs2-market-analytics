@@ -106,11 +106,9 @@ history.
 Grain: one market; primary key `market_id`, unique `market_code`. Initial codes
 are `steam`, `skinport`, `buff`, `youpin`, `csfloat`.
 
-Store display name, canonical source field mapping, expected refresh interval
-when verified and configured freshness threshold when approved. Refresh interval
-and freshness threshold are different concepts. Leave unverified thresholds
-NULL and return `unknown` freshness; the proposal's refresh estimates alone do
-not establish a service guarantee.
+Use [the approved listing-ask policy](FRESHNESS.md) for the five markets.
+Keep the provider cadence distinct from the application's comparison limit.
+Leave unreviewed thresholds NULL and return `unknown` freshness.
 
 ### `core.fact_price_history`
 
@@ -315,11 +313,9 @@ verified import. A provider price carries no guaranteed fee adjustment.
 
 ## Remaining evidence and configuration
 
-Before authoritative database publication, verify source ask/bid definitions,
-fees and unit conventions, timestamp meaning, supported currency codes and
-per-market freshness thresholds. Finalize clock-skew tolerance, observation-age
-limits and the collection start schedule. Historical API responses need their
-own verified grain and correction contract before joining observation metrics.
+Ask comparisons use the approved age policy. Verify fee conventions and
+trade execution separately. Keep provider history separate from observed
+listing statistics.
 
 The pilot uses psycopg 3 and a transaction for incremental updates before
 dbt builds views and runs tests. Verify the hosted pipeline across restart,

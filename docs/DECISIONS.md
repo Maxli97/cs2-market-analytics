@@ -147,3 +147,14 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
   The default path is deterministic while model eligibility is unresolved.
 - Replace Windows curl in the discovery utility after a process crash.
   The historical measurements remain unchanged.
+
+## 2026-12-29 — Query-time age limits and optional inference
+
+- Adopt [market-specific source limits](FRESHNESS.md) based on the documented
+  listing cadence plus one hour. Keep the two-hour observation guard and
+  five-minute clock tolerance. Exclude replays and require at least two
+  eligible markets for comparison. Never extend an old source time because
+  the collector received a newer payload.
+- Keep SQL and documentation retrieval available without model access.
+  A failed tool-selection request stops further inference for that question.
+  Only an explicit probe exercises Bedrock outside user-selected questions.

@@ -1,6 +1,6 @@
 # PostgreSQL 16 / dbt-postgres 1.9
 
-Run `psql -v ON_ERROR_STOP=1 -d cs2 -f warehouse/init.sql` as the database owner.
+Run `psql -v ON_ERROR_STOP=1 -d cs2 -f warehouse/init.sql -f warehouse/ask_policy.sql` as the database owner.
 The file creates schemas and five business tables plus one operational batch
 table, without users, passwords or external resources. Supply PGHOST, PGPORT,
 PGDATABASE (default cs2), PGUSER and PGPASSWORD in the host environment. Install
@@ -39,8 +39,10 @@ Serving uses `marts.market_prices`: exact name, market_code, ask, bid, currency,
 ask_state, bid_state, market_state, observed_at, source_updated_at,
 source_updated_at_raw, batch_id, collection_hour, source_url,
 source_freshness_seconds, present_in_latest_batch, freshness_status, usable_ask.
-`usable_ask` stays NULL for unknown thresholds. Set independently verified
-`core.dim_market.freshness_seconds` before claiming current source freshness.
+`usable_ask` stays NULL for unknown thresholds. The approved
+[listing-ask rules](../docs/FRESHNESS.md) set `core.dim_market.freshness_seconds`.
+The view also exposes `checked_at`, `eligible_until`, `trusted_receipt` and
+`observation_freshness_seconds`.
 Observation freshness defaults to 7200 seconds, clock tolerance is five minutes;
 both are operational choices, not API guarantees. `marts.daily_prices` exposes
 daily counts, decimal sum/mean/min/max and observed first/last values.

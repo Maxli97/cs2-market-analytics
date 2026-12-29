@@ -64,6 +64,7 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT ALL ON SCHEMA public TO cs2_loader;
 SQL
 runuser -u cs2_loader -- psql -v ON_ERROR_STOP=1 -h /var/run/postgresql -d cs2 -f "$APP/warehouse/init.sql"
+runuser -u cs2_loader -- psql -v ON_ERROR_STOP=1 -h /var/run/postgresql -d cs2 -f "$APP/warehouse/ask_policy.sql"
 runuser -u cs2_loader -- psql -v ON_ERROR_STOP=1 -h /var/run/postgresql -d cs2 -f "$APP/warehouse/provider.sql"
 runuser -u cs2_loader -- psql -v ON_ERROR_STOP=1 -h /var/run/postgresql -d cs2 <<'SQL'
 GRANT USAGE ON SCHEMA core,marts,ops TO cs2_dashboard;

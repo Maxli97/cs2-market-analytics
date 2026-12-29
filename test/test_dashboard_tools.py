@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import json
 import os
@@ -113,13 +113,37 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn("password", rows[0]["text"])
             self.assertEqual(retrieve_docs("unfindable", root=root), [])
 
+    def quote(self, market, price, **changes):
+        at = datetime(2026, 12, 29, 20, tzinfo=timezone.utc)
+        return dict({"market_code": market, "market_hash_name": "A", "currency": "USD",
+                     "ask": Decimal(price), "usable_ask": Decimal(price), "ask_state": "positive",
+                     "freshness_status": "fresh", "checked_at": at, "batch_id": "b",
+                     "eligible_until": at + timedelta(minutes=1), "present_in_latest_batch": True,
+                     "trusted_receipt": True}, **changes)
+
     def test_comparison_answer_ignores_stale_cheaper_and_unknown_currency(self):
-        rows = [{"market_code": "steam", "currency": "USD", "freshness_status": "fresh", "usable_ask": Decimal("12.3400")},
-                {"market_code": "buff", "currency": "USD", "freshness_status": "stale_source", "usable_ask": Decimal("1")},
-                {"market_code": "youpin", "currency": "CNY", "freshness_status": "fresh", "usable_ask": Decimal("2")}]
-        self.assertIn("12.3400 USD on steam", comparison_answer(rows))
-        self.assertIn("1 eligible markets", comparison_answer(rows))
-        self.assertIn("No fresh comparable", comparison_answer(rows[1:]))
+        rows = [self.quote("steam", "12.3400"),
+                self.quote("buff", "1", freshness_status="stale_source"),
+                self.quote("youpin", "2", currency="CNY")]
+        self.assertIn("12.3400 USD", comparison_answer(rows))
+        self.assertNotIn("lowest", comparison_answer(rows))
+        self.assertIn("No comparable", comparison_answer(rows[1:]))
+        self.assertIn("12.3400 USD on steam", comparison_answer(rows + [self.quote("csfloat", "15")]))
+
+    def test_conflicting_or_untrusted_evidence_cannot_win(self):
+        for change in ({"usable_ask": Decimal("NaN")}, {"ask": Decimal("3")},
+                       {"trusted_receipt": False}, {"present_in_latest_batch": False},
+                       {"eligible_until": None}, {"eligible_until": datetime(2021, 1, 1, tzinfo=timezone.utc)}):
+            self.assertIn("No comparable", comparison_answer([self.quote("steam", "1", **change)]))
+        row = self.quote("buff", "1")
+        for other in (self.quote("buff", "2"), self.quote("steam", "2", batch_id="other"),
+                      self.quote("steam", "2", market_hash_name="B")):
+            self.assertIn("withheld", comparison_answer([row, other]))
+
+    def test_ties_and_inclusive_expiry(self):
+        row = self.quote("youpin", "3")
+        row["eligible_until"] = row["checked_at"]
+        self.assertIn("buff, youpin", comparison_answer([row, self.quote("buff", "3")]))
 
     def test_model_default_disabled_makes_no_call(self):
         class FailClient:
@@ -139,11 +163,11 @@ class DashboardTests(unittest.TestCase):
         class Client:
             def converse(inner, **kwargs):
                 inner.request = kwargs
-                return {"output": {"message": {"content": [{"text": "Documented explanation."}]}}}
+                return {"output": {"message": {"content": [{"text": "See docs/DATA_MODEL.md"}]}}}
         client = Client()
         snippets = [{"source": "docs/DATA_MODEL.md", "text": "Freshness is query-time."}]
         with patch.dict(os.environ, {"BEDROCK_MODEL_ID": "configured-model"}):
-            self.assertEqual(explain_docs("freshness", snippets, client=client), "Documented explanation.")
+            self.assertEqual(explain_docs("freshness", snippets, client=client), "See docs/DATA_MODEL.md")
         self.assertEqual(client.request["inferenceConfig"]["maxTokens"], 500)
         self.assertNotIn("toolConfig", client.request)
         content = json.loads(client.request["messages"][0]["content"][0]["text"])
