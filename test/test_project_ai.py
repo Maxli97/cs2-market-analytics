@@ -53,8 +53,52 @@ class ProjectAITests(unittest.TestCase):
         self.key.write_text("sk-proj-" + "X" * 30)
         self.api = self.client()
 
-    def client(self):
-        return ProjectAI(self.config, self.key, self.ledger, self.attempts, self.transport)
+    def client(self, authorize=lambda: True):
+        return ProjectAI(self.config, self.key, self.ledger, self.attempts, self.transport,
+                         authorize=authorize)
+
+    def test_no_or_failed_approval_does_not_touch_secrets_or_budget(self):
+        for authorized in (None, lambda: False, lambda: "true", Mock(side_effect=OSError)):
+            api = self.client(authorized)
+            with patch.object(api, "_settings") as settings:
+                self.assertFalse(api.available())
+                with self.assertRaisesRegex(ProjectAIError, "approval_required"):
+                    api.route("latest", TOOLS)
+                with self.assertRaisesRegex(ProjectAIError, "approval_required"):
+                    api.explain("freshness", DOCS)
+                settings.assert_not_called()
+        self.assertFalse(self.ledger.exists())
+        self.assertFalse(self.attempts.exists())
+        self.transport.assert_not_called()
+
+    def test_lost_access_during_reservation_returns_unused_hold(self):
+        api = self.client(Mock(side_effect=[True, True, False]))
+        with self.assertRaisesRegex(ProjectAIError, "approval_required"):
+            api.route("latest", TOOLS)
+        self.assertEqual(self.api.remaining(), 900000)
+        self.assertFalse(self.attempts.exists())
+        self.transport.assert_not_called()
+
+    def test_grant_is_rechecked_between_routing_and_explanation(self):
+        access = Mock(return_value=True)
+        api = self.client(access)
+        self.assertEqual(api.route("latest", TOOLS), "latest_prices")
+        before = api.remaining()
+        access.return_value = False
+        with self.assertRaisesRegex(ProjectAIError, "approval_required"):
+            api.explain("freshness", DOCS)
+        self.assertEqual(self.api.remaining(), before)
+        self.transport.assert_called_once()
+
+    @patch("dashboard.research.model_route")
+    def test_revocation_falls_back_to_free_sql_without_another_model(self, bedrock):
+        tools = Mock()
+        tools.latest_prices.return_value = []
+        result = answer("latest", "selected", 7, tools, True, project_ai=self.client(lambda: False))
+        self.assertEqual(result["model_error"], "approval_required")
+        tools.latest_prices.assert_called_once_with("selected")
+        self.transport.assert_not_called()
+        bedrock.assert_not_called()
 
     def test_route_is_bounded_and_no_sql_or_credential_in_body(self):
         self.assertTrue(self.api.available())

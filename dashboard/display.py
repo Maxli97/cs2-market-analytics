@@ -78,6 +78,7 @@ _TOOLS = {
 }
 
 _ERRORS = {
+    "approval_required": ("AI 授权缺失或已失效", "AI approval required or expired"),
     "account_verification": ("账号待验证", "Account verification required"),
     "budget_or_pause": ("预算不足或服务暂停", "Budget unavailable or service paused"),
     "disabled": ("服务未启用", "Service disabled"),

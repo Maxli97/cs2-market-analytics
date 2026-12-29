@@ -1,4 +1,4 @@
-"""Private browser sessions approved by an operator on the host.
+"""Optional authorization to spend project AI credits in one browser session.
 
 The browser cannot submit or select a session identifier. Streamlit keeps it
 in server-side session state. The displayed code only identifies a request.
@@ -70,38 +70,39 @@ def revoke(code, directory=GRANTS):
     (directory / code).unlink(missing_ok=True)
 
 
-def reset_session(st):
-    """Keep only the language preference when dropping a browser grant."""
-    preference = st.session_state.get("ui_language")
-    st.session_state.clear()
-    if preference in ("简体中文", "English"):
-        st.session_state["_preferred_language"] = preference
-    st.rerun()
-
-
-def require_access(st, lang="en"):
+def ai_access(st, lang="en"):
+    """Show the optional approval workflow without gating free dashboard reads."""
     chinese = lang == "zh"
-    if "access_request" not in st.session_state:
-        st.session_state.access_request = new_request()
-    code = st.session_state.access_request
-    if active(code):
-        if st.sidebar.button("结束本次会话" if chinese else "End this session"):
-            reset_session(st)
+    state = st.session_state
+    code = state.get("access_request")
+    if code and active(code):
+        state["_had_ai"] = True
+        st.caption("本次会话已获 AI 权限。仅勾选并提交问题时使用额度。" if chinese else
+                   "AI approved for this session. Only opted-in questions use the project budget.")
+        if st.button("退出 AI 授权" if chinese else "End AI access", key="end_ai"):
+            state.pop("access_request", None)
+            state.pop("_had_ai", None)
+            state["use_project_ai"] = False
+            st.rerun()
         return code
-    st.title("私有工作区" if chinese else "Private workspace")
-    if 0 <= time.time() - _issued(code) < REQUEST_SECONDS:
-        st.write("请将下方申请码交给管理员。获得授权后才能查看数据。" if chinese else
-                 "Ask the owner to approve this browser session. Access is required before any data is loaded.")
+    state["use_project_ai"] = False
+    if state.pop("_had_ai", False):
+        state.pop("access_request", None)
+        code = None
+        st.info("AI 授权已结束，仍可使用本地查询。" if chinese else
+                "AI access ended. Local queries remain available.")
+    if code and 0 <= time.time() - _issued(code) < REQUEST_SECONDS:
         st.code(code)
-        st.caption("申请码 10 分钟内有效。请保持当前标签页打开，授权后点击下方按钮。" if chinese else
-                   "This request is valid for 10 minutes. Keep this tab open and check approval here.")
-        st.button("检查授权" if chinese else "Check approval", type="primary")
+        st.caption("将申请码发给管理员，10 分钟内有效。请保留此标签页，获批后点击检查授权。" if chinese else
+                   "Share this code with the owner within ten minutes. Keep this tab open and check after approval.")
+        st.button("检查 AI 授权" if chinese else "Check AI approval", key="check_ai")
     else:
-        st.info("本次申请或会话已过期，请重新申请。" if chinese else
-                "This request or session has expired. Request a new code.")
-    if st.button("申请新代码" if chinese else "Request a new code"):
-        reset_session(st)
-    st.stop()
+        if code:
+            st.caption("申请码已过期，请重新申请。" if chinese else "Request expired. Request a new code.")
+        if st.button("申请 AI 权限" if chinese else "Request AI access", key="request_ai"):
+            state["access_request"] = new_request()
+            st.rerun()
+    return None
 
 
 def main():

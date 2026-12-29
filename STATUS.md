@@ -17,6 +17,14 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Guest browsing and approval for model requests, 2026-12-29
+
+- Replaced the original full-page gate with optional AI approval. Guest
+  search, evidence, historical statistics and local documentation use the
+  same restricted SQL tools. Model selection and explanation each recheck
+  permission before spending. The network boundary remains unchanged.
+- 196 offline tests passed. Host acceptance pending.
+
 ### Bilingual dashboard, 2026-12-29
 
 - Added Simplified Chinese and English interface choices, localized SQL
@@ -120,7 +128,7 @@ them. Existing committed code and historical raw files were retained.
   corporate customer verification requirement. No second request was sent.
   The Bedrock setting remains disabled. No support case was opened.
 
-### Private sessions and local spending guard, 2026-12-29
+### Original private sessions and local spending guard, 2026-12-29
 
 - Added a pre-query session gate and a shared, time-bounded local project
   ledger. The ledger reserves ten percent and does not measure a personal

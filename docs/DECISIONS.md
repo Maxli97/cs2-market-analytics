@@ -159,7 +159,7 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
   A failed tool-selection request stops further inference for that question.
   Only an explicit probe exercises Bedrock outside user-selected questions.
 
-## 2026-12-29 — Public code, private query access
+## 2026-12-29 — Public code, private query access (original trial)
 
 - Source code can be redistributed. Keep the deployed service on loopback.
   Require the host operator to approve an individual browser session before
@@ -202,4 +202,17 @@ No deletion job, data removal, storage resize or S3 expiration was enabled.
 - The Chinese label index is an offline build artifact. The dashboard never
   downloads translations or sends item names to a translation service.
   Chinese search matches must be confirmed against the exact database keys
-  using the read-only role. Keep both languages behind session approval.
+  using the read-only role.
+
+## 2026-12-29 — Guest statistics and separate AI approval
+
+- Supersede the all-query application gate. Visitors who can reach the
+  site may search items, read prices and history, and use local SQL and
+  documentation retrieval in both languages. Database publication checks,
+  statement timeouts, fixed queries, and result limits remain in effect.
+- Only a user requesting AI gets a browser approval code. The service
+  checks approval independently before tool selection and explanation.
+  Missing, revoked or expired approval leaves local queries available.
+  The operator-only command line probes remain explicit diagnostics.
+- Network exposure is a separate decision. This change does not open any
+  listener or allow direct database access.

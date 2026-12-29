@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from dashboard.access import active, approve, new_request, require_access, revoke
+from dashboard.access import active, ai_access, approve, new_request, revoke
 from dashboard.sql_tools import ReadOnlyTools
 
 
@@ -51,16 +51,25 @@ class AccessTests(unittest.TestCase):
         (self.directory / self.code).rename(self.directory / target)
         self.assertFalse(active(target, self.directory))
 
-    def test_unapproved_stops_before_query(self):
+    def test_guest_does_not_require_a_code_or_stop_the_page(self):
         browser = Mock()
-        browser.session_state = type("Session", (dict,), {})()
+        browser.session_state = {"use_project_ai": True, "item_search": "AK-47"}
         browser.button.return_value = False
-        browser.stop.side_effect = PermissionError()
-        with patch("dashboard.access.active", return_value=False), self.assertRaises(PermissionError):
-            require_access(browser)
-        browser.stop.assert_called_once()
+        self.assertIsNone(ai_access(browser))
+        self.assertEqual(browser.session_state, {"use_project_ai": False, "item_search": "AK-47"})
+        browser.stop.assert_not_called()
 
-    def test_revoked_cannot_even_open_connection(self):
+    def test_revocation_resets_only_ai_and_preserves_search(self):
+        browser = Mock()
+        browser.session_state = {"access_request": self.code, "use_project_ai": True,
+                                 "_had_ai": True, "item_search": "红线"}
+        browser.button.return_value = False
+        with patch("dashboard.access.active", return_value=False):
+            self.assertIsNone(ai_access(browser, "zh"))
+        self.assertEqual(browser.session_state, {"use_project_ai": False, "item_search": "红线"})
+        browser.stop.assert_not_called()
+
+    def test_optional_sql_guard_still_stops_before_connection(self):
         connector = Mock()
         reader = ReadOnlyTools(connector, access_check=Mock(side_effect=PermissionError))
         for method in (reader.health, lambda: reader.latest_prices("A"),

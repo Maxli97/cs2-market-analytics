@@ -27,7 +27,9 @@ on 2026-12-29.
 The pilot reconciled 48 consecutive hourly snapshots across two overnight cycles.
 [PostgreSQL and dbt](warehouse/README.md), the hourly and replay DAGs, read-only
 Streamlit queries and local documentation retrieval passed pilot checks.
-Approved sessions can opt into [OpenAI tool selection](infra/host/README.md#project-inference).
+Anyone who can reach the dashboard can browse statistics and use local
+queries without approval. Only [project AI](infra/host/README.md#project-inference)
+requires a separate approval and opt-in.
 Choose **简体中文** or **English** in the sidebar. Search by original market
 name or a [CS2 game label](infra/host/README.md#building-simplified-chinese-display-names).
 The service defaults to local queries. Bedrock remains disabled. See
@@ -218,8 +220,8 @@ Later versions add:
 The [data model contract](docs/DATA_MODEL.md) defines ask as the primary measure,
 batch-based observation history, correction handling and UTC hourly sample
 aggregates. Daily means use hourly samples. The [listing-ask policy](docs/FRESHNESS.md)
-requires two eligible markets for comparison. The [private dashboard](infra/host/README.md#private-dashboard-sessions)
-requires separate approval per browser session, including for local queries.
+requires two eligible markets for comparison. [AI approval](infra/host/README.md#private-dashboard-sessions)
+is scoped to a single browser session. The pilot listener remains private.
 
 The [history validator](src/openskin_history.py) keeps provider buckets
 separate from observed asks. The first production import reconciled 475

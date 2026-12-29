@@ -5,7 +5,7 @@ from datetime import datetime
 import streamlit as st
 
 from dashboard.assistant import comparison_answer, price_evidence
-from dashboard.access import active, require_access, reset_session
+from dashboard.access import active, ai_access
 from dashboard.display import display_rows, error_label, market_label, status_label, timestamp, tool_label
 from dashboard.item_names import item_label, search_items
 from dashboard.project_ai import ProjectAI
@@ -15,7 +15,7 @@ from dashboard.sql_tools import ReadOnlyTools, exact_amount
 
 state = st.session_state
 if "ui_language" not in state:
-    state["ui_language"] = state.pop("_preferred_language", "简体中文")
+    state["ui_language"] = "简体中文"
 lang = "en" if state["ui_language"] == "English" else "zh"
 
 
@@ -50,15 +50,7 @@ footer{visibility:hidden;}
 </style>""", unsafe_allow_html=True)
 
 st.sidebar.radio("语言 / Language", ["简体中文", "English"], key="ui_language", horizontal=True)
-session_request = require_access(st, lang)
-
-
-def verify_access():
-    if not active(session_request):
-        reset_session(st)
-
-
-tools = ReadOnlyTools(access_check=verify_access)
+tools = ReadOnlyTools()
 
 
 def clock(value):
@@ -310,25 +302,28 @@ with assistant_tab:
                  "Read-only SQL provides price evidence for the selected item. Project documentation explains the schema and metrics."))
     state.setdefault("research_question", default_question)
     question = st.text_input(t("你的问题", "Research question"), key="research_question", max_chars=1000)
-    project_ai = ProjectAI()
-    configured = project_ai.available()
+    st.caption(t("直接查询不消耗 AI 额度。只有使用项目 AI 时才需要授权。",
+                 "Local queries are free. Only project AI requires approval."))
+    session_request = ai_access(st, lang)
+    project_ai = ProjectAI(authorize=lambda: bool(session_request) and active(session_request))
+    configured = bool(session_request) and project_ai.available()
+    if not configured:
+        state["use_project_ai"] = False
     opt_in = st.checkbox(t("使用项目 AI 回答本次问题", "Use the project AI for this question"),
                         key="use_project_ai", disabled=not configured)
     use_model = configured and opt_in
-    if not configured:
+    if session_request and not configured:
         st.caption(t("AI 未启用、正在忙碌或已达使用上限。仍可使用本地 SQL 和文档检索。",
                      "Project AI is off, busy or at its limit. Local SQL and document search remain available."))
-    else:
+    elif configured:
         st.caption(t("勾选后，问题和相关文档会发送给 OpenAI，每次提问最多消耗两次项目调用额度。请勿输入敏感信息。",
                      "Opting in sends your question and relevant documentation to OpenAI, using up to two project requests. Keep sensitive information out of your question."))
     if st.button(t("查询并查看依据", "Retrieve evidence"), type="primary"):
-        verify_access()
         try:
             result = answer(question, selected, days, tools, use_model, project_ai=project_ai, lang=lang)
         except Exception:
             st.warning(t("无法核实回答，请检查问题或稍后再试。", "Unable to verify the answer. Check the question or try again later."))
             st.stop()
-        verify_access()
         st.markdown(t("**所选商品 · SQL 查询结果**", "**SQL evidence · selected item**"))
         if result["model_error"]:
             reason = error_label(result["model_error"], lang)
@@ -348,11 +343,9 @@ with assistant_tab:
             with st.expander(f"{snippet['source']} · {passage}", expanded=True):
                 st.markdown(snippet["text"])
         if use_model and not result["model_error"] and snippets:
-            verify_access()
             try:
                 with st.spinner(t("正在解读相关文档…", "Explaining retrieved documentation…")):
                     explanation = project_ai.explain(question, snippets, lang=lang)
-                verify_access()
                 st.markdown(t("**AI 文档解读**", "**AI documentation explanation**"))
                 st.text(explanation)
                 st.caption(t("AI 解读仅供参考，金额和报价状态以上方 SQL 查询结果为准。",

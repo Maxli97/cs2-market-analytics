@@ -63,12 +63,15 @@ are needed. Confirm the dashboard view exposes the same revision separately.
 
 The dashboard role reads the serving view only. In the research tab, latest
 quotes, observed daily statistics and OpenSkin history are separate tools.
-In **Research assistant**, leave **Use the project AI for this question**
-unchecked for local SQL and document search. Opting in uses one OpenAI
+In **Research assistant**, anyone who can reach the dashboard can use local
+SQL and document search immediately. Choose **Request AI access** only for
+model use. After the owner approves this tab, click **Check AI approval**
+and select **Use the project AI for this question**. Opting in uses one OpenAI
 tool-selection call and, if documentation matches, up to one explanation
 call. A failed selection falls back to local rules without a second call.
 The [project allowance](../infra/host/README.md#project-inference) applies
-across all approved sessions. SQL evidence remains separate from generated
+across all AI-approved sessions. Losing access keeps local queries available.
+SQL evidence remains separate from generated
 explanations. The application does not auto-renew a grant or switch models.
 
 For an authorized live citation check run `python -m dashboard.smoke --citations`

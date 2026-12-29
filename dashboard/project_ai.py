@@ -76,10 +76,19 @@ def _question(value):
 
 class ProjectAI:
     def __init__(self, config_path=CONFIG, key_path=KEY, ledger_path=HOME / "project-ai.sqlite",
-                 attempts_path=HOME / ".cs2-model-requests.sqlite", transport=_post):
+                 attempts_path=HOME / ".cs2-model-requests.sqlite", transport=_post, *, authorize=None):
         self.config, self.key = Path(config_path), Path(key_path)
         self.ledger, self.attempts = Path(ledger_path), Path(attempts_path)
         self.transport = transport
+        self.authorize = authorize
+
+    def _require_approval(self):
+        try:
+            if self.authorize is not None and self.authorize() is True:
+                return
+        except Exception:
+            pass  # A failed authorization lookup must never enable inference.
+        raise ProjectAIError("approval_required")
 
     def _settings(self):
         try:
@@ -117,6 +126,7 @@ class ProjectAI:
     def remaining(self):
         """Spendable local allowance only, excluding the protected 10%."""
         try:
+            self._require_approval()
             budget, _, _ = self._settings()
             if self._pause(budget).exists():
                 return 0
@@ -134,6 +144,9 @@ class ProjectAI:
         return self.remaining() >= HOLD_MICROUSD
 
     def _request(self, payload):
+        # Selection and explanation are separate requests. Never reuse the
+        # checkbox or an earlier authorization decision as permission to spend.
+        self._require_approval()
         body = json.dumps(dict(payload, model=MODEL, store=False, service_tier="default",
                                reasoning={"effort": "none"}), ensure_ascii=False).encode()
         if len(body) > MAX_BYTES:
@@ -148,12 +161,16 @@ class ProjectAI:
             raise BudgetUnavailable("Project paused or busy") from None
         hold = None
         try:
+            self._require_approval()
             hold = budget.reserve(HOLD_MICROUSD)
+            self._require_approval()
             reserve_request(self.attempts)
-        except (BudgetUnavailable, RuntimeError, sqlite3.Error, OSError):
+        except (BudgetUnavailable, RuntimeError, sqlite3.Error, OSError) as error:
             if hold is not None:
                 budget.settle(hold, 0)  # Transport has not started.
             marker.unlink(missing_ok=True)
+            if isinstance(error, ProjectAIError):
+                raise
             raise BudgetUnavailable("Project budget unavailable") from None
         try:
             status, response = self.transport(project, key, body)

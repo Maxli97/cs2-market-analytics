@@ -42,14 +42,15 @@ Open `http://127.0.0.1:8501` while the instance is running.
 
 ## Private dashboard sessions
 
-The sidebar language selector is available even while locked. Simplified
+The sidebar language selector is available to every visitor. Simplified
 Chinese is the default. **English** switches the same session to English.
 The item name used for queries stays in its canonical market form.
 
-Only connect over a trusted private channel. The owner must approve every
-new browser session before any data query runs, including their own.
-The request code on the locked screen identifies that one tab. It grants
-no access on its own. Verify the requester independently before approving.
+The pilot uses a private connection. Anyone who reaches the app can search
+and view quotes, daily statistics, history and local answers immediately.
+In **Research assistant**, select **Request AI access** to generate a
+request for this tab. A code alone grants no model access.
+Verify the requester independently before approving.
 As the host owner in Session Manager, from `/opt/cs2/app`, use
 
 ```bash
@@ -59,16 +60,16 @@ sudo /opt/cs2/venv/bin/python -m dashboard.access revoke REQUEST_CODE
 ```
 
 Replace REQUEST_CODE with the code from that browser. Approve it within
-ten minutes and click **Check approval** in the same tab. Grants last
-two hours by default, up to twelve. Approved users have equal access to
-the dashboard queries. Reloading the browser may generate a new session.
-Choose **End this session** before leaving a shared computer. Revocation
-blocks subsequent requests and cannot erase already displayed information.
+ten minutes and click **Check AI approval** in the same tab. Grants last
+two hours by default, up to twelve. The AI checkbox defaults off. Reloading
+the browser may generate a new session. Choose **End AI access** before
+leaving a shared computer. Revocation blocks subsequent model calls without
+interrupting local queries. It cannot recall an already submitted request.
 
 The host directory `/etc/cs2/dashboard-access` is root-owned with group
 `cs2_dashboard` and mode 2750. The dashboard can read approvals but cannot
-create them. A missing directory or a damaged grant keeps the page locked.
-This is an application gate on the existing private listener. It creates
+create them. A missing directory or a damaged grant disables inference.
+This is an AI gate on the existing private listener. It creates
 no external invitation channel and grants no AWS access. Do not share
 AWS credentials, a shell, the database port, or an already approved session
 with testers. Host administrators retain direct operational access.
