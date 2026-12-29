@@ -18,12 +18,35 @@ them. Existing committed code and historical raw files were retained.
 
 ### Full provider run, 2026-12-29
 
-- Started the approved production run `daily_20261228_v1` at 19:51 UTC.
-  The 475 requests cover 47,004 distinct catalog names per market across
-  five markets from Nov 29 through Dec 28 inclusive. The first seven
-  checkpoints saved 103,320 points. Final verification is pending.
-- Added a read-only raw response and stored series reconciliation utility.
-  All 125 offline tests passed.
+- Airflow completed `daily_20261228_v1` on its first task attempt from
+  19:51:10 to 20:26:48 UTC. The 20:00 hourly ETL also succeeded. Revision 1
+  covers Nov 29 through Dec 28, 2026 inclusive. The dashboard role saw
+  47,004 unique names and 95 distinct requests in each of the five markets.
+- The [read-only audit](src/audit_provider.py) matched all 475 request
+  identities, response digests, counters, item sets, dates, prices and volume
+  fields with the stored series. No catalog additions or removals. All
+  235,020 item/market pairs were unique. The dashboard query for AK-47
+  Redline (Field-Tested) returned 142 prices across 150 possible buckets.
+
+| Market | Daily points | Zero prices | Empty series | Dates represented |
+|---|---:|---:|---:|---:|
+| Buff | 775,545 | 18,383 | 21,142 | 30 |
+| CSFloat | 865,823 | 0 | 17,139 | 30 |
+| Skinport | 96,624 | 0 | 31,245 | 29 |
+| Steam | 365,191 | 0 | 16,913 | 29 |
+| YouPin | 772,218 | 18,916 | 21,240 | 30 |
+
+- An independent pass over the raw responses confirmed no Skinport points
+  on Dec 21 and no Steam points on Dec 28. No timestamps fell outside the
+  requested dates. This snapshot provides 2,875,401 of the 7,050,600 possible
+  daily points (40.78%). There were 2,838,102 positive prices, 37,299 zeros
+  and no negatives. Missing dates were left empty.
+- 34,115 names had at least one point. Across all markets 80,087 series
+  covered 30 days, 47,254 were partial and 107,679 were empty. Raw responses
+  occupied 22,799,845 bytes. Provider tables including indexes and TOAST
+  used 233.91 MiB. Root storage had 82.63 GiB available after verification.
+- All 125 offline tests passed. Review delayed billing separately. This
+  run used the existing host and its scheduled hours.
 
 ### Application acceptance, 2026-12-29
 
@@ -48,7 +71,7 @@ them. Existing committed code and historical raw files were retained.
   235,020 daily groups. No deletion was eligible or performed. A StatTrak
   query returned 225 hourly rows and 15 daily rows. The dashboard could
   read the provider view but could neither read raw responses nor insert
-  series. No provider snapshot was published in the production database.
+  series. These checks preceded the first production snapshot.
 - In the 18:00 UTC collection slot, positive ask median source ages at
   observation were 23 minutes (Buff), 22 minutes (CSFloat), 4h03 (Skinport),
   31h11 (Steam) and 24 minutes (YouPin), truncated to whole minutes.
@@ -60,7 +83,7 @@ them. Existing committed code and historical raw files were retained.
   All names were present, including 107 empty series. No gap filling.
   The complete 47,004-name plan is 475 serial requests. Separate provider
   tables retain request scope, raw wire bytes, revisions and sparse dates.
-  The manual DAG has no recurring schedule. Full production import pending.
+  The manual DAG has no recurring schedule. See the production results above.
 - The isolated host database accepted five requests across three names.
   The incomplete revision exposed zero rows. Resume published 15 series
   and 417 points. Repeating the run added nothing. Airflow parsed the DAG.
@@ -231,7 +254,7 @@ remain local and must not be uploaded to GitHub.
   Collection success alone cannot make an old source quote fresh.
 - Test failure notifications and recovery. Provider history is outside S3 replay.
 - Test database size with indexes, bounded staging, backup growth, live query
-  load, failure recovery and hourly catch-up. Price initial backfill and
+  load, failure recovery and hourly catch-up. Recheck delayed charges and
   measure model usage. The $50 gross budget sends alerts. Obtain confirmation
   before adopting a configuration above the original $37.86–40.86 estimate
   for 31 days. The V1 pilot is authorized.

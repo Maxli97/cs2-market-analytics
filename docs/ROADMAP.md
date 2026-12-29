@@ -17,7 +17,7 @@ This roadmap does not authorize AWS deployment.
   into immutable S3 raw batches with UTC observation times and source lineage.
 - [x] Historical API sample validation, batch checkpoints, bounded retries
   and isolated resume/replay.
-- [ ] Full-catalog 30-day import and reconciliation.
+- [x] Full-catalog 30-day import and reconciliation for Nov 29 to Dec 28, 2026.
 - [x] PostgreSQL on EC2, temporary staging, five business tables, keys and indexes.
 - [x] Python JSON validation, field conversion and batch loading into staging.
 - [x] Incremental PostgreSQL publication, UTC daily samples and dbt serving checks.

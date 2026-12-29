@@ -46,7 +46,7 @@ The target design was aligned with the revised
 - [ ] OpenSkin API integration
 - [x] Hourly automated data collection
 - [x] Historical import with per-batch checkpoints and bounded retries in isolation
-- [ ] Full-catalog provider snapshot acceptance
+- [x] Full-catalog provider snapshot acceptance across five markets and 30 UTC dates
 - [x] Amazon S3 Bronze raw JSON storage and offline replay tests
 - [x] PostgreSQL staging and five core business tables with keys and indexes
 - [x] Python JSON validation, field mapping and batch loading
@@ -163,7 +163,7 @@ backfill runs. Airflow manages downstream task dependencies, retries, dbt checks
 and publication; a delayed backfill must not block current-price collection.
 Both historical API backfill and replay of saved S3 batches must support checkpoints
 and idempotent reprocessing. The hourly DAG reconciles saved S3 manifests.
-The historical provider endpoint still needs a separate contract.
+The [provider workflow](docs/V1_OPERATIONS.md) publishes a separate daily snapshot.
 
 PostgreSQL serves both dashboard and AI queries. RAG retrieves the data dictionary
 and metric definitions; numerical price answers must come from SQL results.
@@ -216,9 +216,10 @@ aggregates. Daily sample means are not time-weighted prices. Provider semantics,
 freshness thresholds and historical endpoint behavior still need verification
 before authoritative SQL publication.
 
-The [offline history validator](src/openskin_history.py) checks saved response
-shapes and keeps provider buckets separate from observed asks. The host
-backfill DAG currently handles replay of previously collected S3 hours.
+The [history validator](src/openskin_history.py) keeps provider buckets
+separate from observed asks. The first production import reconciled 475
+responses and 2,875,401 daily points. See [coverage and gaps](STATUS.md#full-provider-run-2026-12-29)
+for the distinction between completed requests and available prices.
 
 ## Update Frequency
 
@@ -227,7 +228,8 @@ backfill DAG currently handles replay of previously collected S3 hours.
 - Airflow reconciles saved batches hourly while the host is running.
 - An on-demand DAG handles bounded replay of saved hours.
 - Each published live batch updates UTC daily samples.
-- Provider history, V2 analytics and V3 model training remain pending.
+- The manual `cs2_provider_daily` DAG imports provider history independently of S3 replay.
+- V2 analytics and V3 model training remain pending.
 
 Collection frequency does not guarantee that all
 upstream marketplaces refresh at the same frequency.
