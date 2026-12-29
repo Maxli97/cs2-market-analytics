@@ -16,6 +16,15 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Provider history candidate, 2026-12-29
+
+- Verified five 500-name daily responses for Nov 29 through Dec 28 UTC.
+  All names were present, including 107 empty series. No gap filling.
+  The complete 47,004-name plan is 475 serial requests. Separate provider
+  tables retain request scope, raw wire bytes, revisions and sparse dates.
+  The manual DAG has no recurring schedule. Cloud acceptance pending.
+- 113 offline tests passed before the provider candidate release.
+
 ### Overnight acceptance on 2026-12-29
 
 - Host journals (UTC−07) showed shutdown at 19:00:47 on Dec 27 and

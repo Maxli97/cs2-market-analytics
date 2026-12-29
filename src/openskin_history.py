@@ -84,5 +84,8 @@ def validate_history(request, wire):
                          "interval": request["interval"], "source_bucket_utc": timestamp.isoformat(),
                          "source_timestamp_raw": point["timestamp"], "history_price_usd": str(price),
                          "volume": point.get("volume"), "volume_24h": point.get("volume_24h")})
-    identity = json.dumps(plans[0], sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
-    return {"request_id": digest(identity), "wire_sha256": digest(wire), "empty_items": empty, "rows": rows}
+    return {"request_id": request_id(plans[0]), "wire_sha256": digest(wire), "empty_items": empty, "rows": rows}
+
+
+def request_id(plan):
+    return digest(json.dumps(plan, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode())

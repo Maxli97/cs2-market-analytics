@@ -35,6 +35,7 @@ OpenSkin API, and AWS.
 
 ## Development Rules
 - Use Python with clear, maintainable code.
+- On Windows use Python HTTPS for network checks. Avoid curl.exe, which has crashed on this machine.
 - Add tests for important data transformations.
 - Never hardcode credentials or AWS secrets.
 - Do not deploy AWS resources without approval.
