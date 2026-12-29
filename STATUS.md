@@ -6,7 +6,7 @@ Last verified: 2026-12-29 (UTC).
 
 V1 pilot functional acceptance passed on 2026-12-29. The AWS trial remains
 active on its original schedule. Two overnight cycles, the full provider
-import, opt-in OpenAI answers with citations, private session controls and
+  import, opt-in OpenAI answers with citations, AI session controls and
 the host alarm email path passed. Bedrock remains disabled. V2 and V3
 have not started. See [operational follow-up](#operational-follow-up) for
 the limits of this acceptance.
@@ -23,7 +23,14 @@ them. Existing committed code and historical raw files were retained.
   search, evidence, historical statistics and local documentation use the
   same restricted SQL tools. Model selection and explanation each recheck
   permission before spending. The network boundary remains unchanged.
-- 196 offline tests passed. Host acceptance pending.
+- Deployed the dashboard changes from `04c9da9` after 196 offline tests
+  and an isolated host AppTest. Two sessions could browse without approval.
+  Approving one enabled only its AI checkbox, unchecked by default. Revoke
+  and logout kept local queries working. The host check made no model calls.
+- Verified the live Chrome tab from a fresh session. Search and both hourly
+  and daily history loaded. A guest question returned SQL evidence and
+  Chinese documentation. The project request count was unchanged. Streamlit
+  and PostgreSQL still listen only on loopback. No public URL was created.
 
 ### Bilingual dashboard, 2026-12-29
 
