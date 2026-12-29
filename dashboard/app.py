@@ -6,12 +6,15 @@ import streamlit as st
 
 from dashboard.assistant import comparison_answer, price_evidence
 from dashboard.access import active, ai_access
+from dashboard.analytics_ui import render_rankings, render_trends
 from dashboard.display import display_rows, error_label, market_label, status_label, timestamp, tool_label
 from dashboard.item_names import item_label, search_items
 from dashboard.project_ai import ProjectAI
-from dashboard.research import answer, daily_table, provider_table, inference_error
+from dashboard.rankings import compare_markets
+from dashboard.research import answer, daily_table, provider_table, inference_error, spread_summary
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 from dashboard.traffic import allow_rerun
+from dashboard.watch import render_watch
 
 
 state = st.session_state
@@ -103,6 +106,13 @@ def read_tool(name, *args):
     return getattr(tools, name)(*args)
 
 
+def stop_item_view():
+    watch = state.get("_price_watch")
+    if watch and (watch.rules or watch.events):
+        render_watch(None, lang, tools)
+    st.stop()
+
+
 with st.sidebar:
     st.markdown(t("### ◈ OpenSkin\n**市场观察**", "### ◈ OpenSkin\n**OBSERVATORY**"))
     st.caption(t("CS2 市场行情分析", "CS2 MARKET INTELLIGENCE"))
@@ -132,7 +142,7 @@ try:
     health = read_tool("health")
 except Exception:
     st.info(t("数据库正在启动或等待数据验证，请稍后刷新。", "Waiting for the database or a validated publication. Refresh in a moment."))
-    st.stop()
+    stop_item_view()
 
 a, b, c = st.columns([1, 1, 2])
 a.metric(t("已跟踪饰品变体", "TRACKED ITEM VARIANTS"), f"{health.get('item_count', 0):,}")
@@ -171,7 +181,7 @@ if len(search.strip()) >= 2:
         names = search_items(tools, search, lang)
     except Exception:
         st.warning(t("商品搜索暂不可用，请稍后再试。", "Item search is temporarily unavailable."))
-        st.stop()
+        stop_item_view()
 previous = state.get("item_variant")
 if previous and state.get("_last_search") == search and previous not in names:
     # A translated search can return different matches. Keep the selected exact variant.
@@ -179,7 +189,7 @@ if previous and state.get("_last_search") == search and previous not in names:
 state["_last_search"] = search
 if not names:
     st.info(t("未找到匹配的商品。请至少输入两个字符，或缩短关键词。", "No matching items. Enter at least two characters or try a broader search."))
-    st.stop()
+    stop_item_view()
 
 if previous not in names:
     state["item_variant"] = names[0]
@@ -190,11 +200,11 @@ try:
     rows = read_tool("latest_prices", selected)
 except Exception:
     st.info(t("商品信息已加载，报价暂不可用。请稍后刷新。", "Item details are available. Refresh later for quotes."))
-    st.stop()
+    stop_item_view()
 
-market_tab, history_tab, assistant_tab = st.tabs([t("市场概览", "Market overview"),
-                                               t("历史价格", "Observation history"),
-                                               t("研究助手", "Research assistant")])
+market_tab, trend_tab, rank_tab, history_tab, assistant_tab, watch_tab = st.tabs([
+    t("市场概览", "Market overview"), t("趋势分析", "Trends"), t("市场排行", "Rankings"),
+    t("历史价格", "Observation history"), t("研究助手", "Research assistant"), t("价格提醒", "Price alerts")])
 with market_tab:
     st.subheader(selected_label)
     if lang == "zh":
@@ -203,6 +213,9 @@ with market_tab:
         elif not selected_label.endswith(" · " + selected):
             st.caption(f"市场原名　{selected}")
     st.write(comparison_answer(rows, lang=lang))
+    spread = compare_markets(rows)
+    if spread:
+        st.write(spread_summary(spread, lang))
     if rows:
         checked = clock(rows[0]["checked_at"])
         st.caption(t(f"查询时间 {checked} · 点击“刷新数据”重新判断时效。报价在采集后可能发生变化。",
@@ -247,6 +260,7 @@ with market_tab:
         show_table(price_evidence(rows))
         st.caption(t("金额保留数据库中的原始精度，未换汇或扣除手续费。", "Amounts retain database precision, without FX conversion or fee adjustments."))
 
+series = []
 with history_tab:
     st.subheader(t("每小时卖价", "Hourly observations"))
     st.caption(t("图中展示大于零的美元挂单价，包括已过期和时效未知的报价。挂牌价格可能与实际成交价不同。",
@@ -302,10 +316,21 @@ with history_tab:
     except Exception:
         st.warning(t("OpenSkin 历史日线暂不可用。", "OpenSkin daily history is unavailable."))
 
+with trend_tab:
+    render_trends(tools, selected, series, lang, t)
+
+with rank_tab:
+    render_rankings(tools, lang, t)
+
+with watch_tab:
+    render_watch(selected, lang, tools)
+
 with assistant_tab:
     st.subheader(t("查询与解读", "Answers with evidence"))
     st.caption(t("价格来自当前商品的只读 SQL 查询。项目文档用于解释数据结构和指标口径。",
                  "Read-only SQL provides price evidence for the selected item. Project documentation explains the schema and metrics."))
+    st.caption(t("试试问「跨市场价差是多少」「7 日波动率」或「采集均价趋势」。趋势默认使用 OpenSkin 历史日线。",
+                 "Try “cross-market spread”, “7-day volatility” or “observed ask trends”. Trends default to OpenSkin history."))
     state.setdefault("research_question", default_question)
     question = st.text_input(t("你的问题", "Research question"), key="research_question", max_chars=1000)
     st.caption(t("直接查询不消耗 AI 额度。只有使用项目 AI 时才需要授权。",

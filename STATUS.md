@@ -7,8 +7,8 @@ Last verified: 2026-12-29 (UTC).
 V1 pilot functional acceptance passed on 2026-12-29. The AWS trial remains
 active on its original schedule. Two overnight cycles, the full provider
   import, opt-in OpenAI answers with citations, AI session controls and
-the host alarm email path passed. Bedrock remains disabled. V2 and V3
-have not started. See [operational follow-up](#operational-follow-up) for
+the host alarm email path passed. Bedrock remains disabled. V2 is in
+acceptance and V3 has not started. See [operational follow-up](#operational-follow-up) for
 the limits of this acceptance.
 
 The eight handoff files were absent in the actual clean workspace at
@@ -16,6 +16,17 @@ fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuild
 them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
+
+### V2 private candidate, 2026-12-29
+
+- Added daily trends, moving averages, volatility, ranked live spreads and
+  historical changes with per-item drill-down. The bilingual dashboard uses
+  separate provider and observed calendars. See [metric definitions](docs/ANALYTICS.md).
+- Added three bounded research tools, a [private stdio reader](docs/MCP.md)
+  and session-scoped in-app price alerts. AI approval is unchanged.
+- All 244 offline tests passed. Python compilation passed. Database plans,
+  ranking times and Streamlit interactions still require host acceptance.
+  No resource, connectivity or model change is included.
 
 ### Windows desktop launcher, 2026-12-29
 
@@ -428,4 +439,4 @@ remain local and must not be uploaded to GitHub.
   for 31 days. The V1 pilot is authorized.
   Keep local dependencies unchanged. Install project dependencies only on AWS.
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). V2/V3 have not started.
+See [docs/ROADMAP.md](docs/ROADMAP.md) for V2 scope and deferred V3 work.

@@ -18,7 +18,8 @@ CONFIG = Path("/etc/cs2/project-ai.json")
 KEY = CONFIG.with_suffix(".key")
 HOME = Path("/var/lib/cs2_dashboard")
 MODEL = "gpt-6-luna"
-TOOLS = frozenset(("latest_prices", "daily_prices", "provider_daily"))
+TOOLS = frozenset(("latest_prices", "daily_prices", "provider_daily",
+                   "price_trends", "observed_trends", "market_spread"))
 MAX_BYTES = 32_768
 # Short standard text only. Allow one token per request byte plus framing,
 # charge all input as cache writes and reserve extra headroom per attempt.

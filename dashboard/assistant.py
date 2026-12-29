@@ -4,15 +4,15 @@ import json
 import os
 from pathlib import Path
 import re
-from decimal import Decimal
 
 from dashboard.bedrock import InvalidResponse, require_model, reserve_request, runtime_client
 from dashboard.display import market_label
+from dashboard.rankings import eligible_quotes
 from dashboard.sql_tools import exact_amount
 
 
 ENGLISH_DOCS = ("docs/FRESHNESS.md", "docs/DATA_MODEL.md", "docs/DECISIONS.md",
-                "docs/LOCAL_INGESTION.md", "README.md")
+                "docs/LOCAL_INGESTION.md", "docs/ANALYTICS.md", "README.md")
 CHINESE_DOCS = ("docs/QUERY_GUIDE.zh.md",)
 DOC_PATHS = ENGLISH_DOCS + CHINESE_DOCS
 
@@ -50,6 +50,8 @@ def _english_query_terms(question):
                            "回填": "backfill history", "货币": "currency"}.items():
         if term in question:
             terms.update(keywords.split())
+    if re.search(r"\bma\s*(7|30)\b|均线", question, re.I):
+        terms.update(("moving", "averages"))
     return terms
 
 
@@ -59,12 +61,17 @@ def _chinese_query_terms(question):
                            "observation": "采集时间", "receipt": "采集",
                            "timestamp": "时间", "timestamps": "时间",
                            "average": "日均价", "daily": "每日", "provider": "供应商",
+                           "spread": "价差", "volatility": "波动率", "trend": "趋势",
+                           "moving": "移动均价", "alerts": "价格提醒", "rankings": "排行",
+                           "observed": "采集", "trends": "趋势", "均线": "移动均价",
                            "currency": "币种", "replay": "回放", "history": "历史",
                            "missing": "缺失", "stale": "过期", "threshold": "上限",
                            "新鲜": "时效", "阈值": "上限", "多久": "时效上限",
                            "均价": "日均价", "货币": "币种", "表格": "数据库表"}.items():
         if term in terms:
             terms.update(_zh_terms(keywords))
+    if re.search(r"\bma\s*(7|30)\b", question, re.I):
+        terms.update(_zh_terms("移动均价"))
     return terms
 
 
@@ -95,6 +102,10 @@ def retrieve_docs(question, root=None, limit=3, *, lang="en"):
                 score += len(terms.intersection(_zh_terms(text.splitlines()[0])))
             if score and relative == "docs/FRESHNESS.md" and terms & {"freshness", "expires", "stale", "receipt"}:
                 score += 3
+            if score and relative == "docs/ANALYTICS.md":
+                heading = set(re.findall(r"[a-z]{3,}", text.splitlines()[0].lower()))
+                score += 3 * len(terms & heading & {
+                    "volatility", "trends", "spread", "rankings", "moving", "averages", "alerts"})
             if score and text:
                 candidates.append({"source": relative, "section": number, "text": text, "score": score})
     return sorted(candidates, key=lambda row: (-row["score"], row["source"], row["section"]))[:limit]
@@ -121,16 +132,7 @@ def price_evidence(rows):
 
 def comparison_answer(rows, lang="en"):
     """A deterministic tool-grounded answer; stale/unknown raw asks never win rankings."""
-    comparable = []
-    for row in rows[:5]:
-        amount = row.get("usable_ask")
-        if (row.get("freshness_status") == "fresh" and row.get("currency") == "USD"
-                and row.get("present_in_latest_batch") is True and row.get("trusted_receipt") is True
-                and isinstance(amount, Decimal) and amount.is_finite() and amount > 0
-                and amount == row.get("ask") and row.get("ask_state") == "positive"
-                and row.get("checked_at") is not None and row.get("eligible_until") is not None
-                and row["checked_at"] <= row["eligible_until"]):
-            comparable.append(row)
+    comparable = eligible_quotes(rows)
     if not comparable:
         if lang == "zh":
             return "本次查询没有符合时效和币种要求的卖价。仍可查看各市场的原始报价。"

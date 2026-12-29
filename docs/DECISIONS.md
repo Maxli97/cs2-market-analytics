@@ -234,3 +234,19 @@ schedule. The following describes a possible future deployment only.
 - A public hostname allows anyone to view statistics. AI requests still
   require a separately approved browser session and available project budget.
   The URL is not an authentication mechanism. Limit shared data accordingly.
+
+## 2026-12-29 — Private V2 analytics and in-session alerts
+
+- Keep the pilot private. Use the latest completed provider revision for
+  historical rankings and a separate closed UTC calendar for observed means.
+  One calendar alone supplies any trend. Preserve sample weighting, gaps,
+  exact endpoints, tied marketplaces and lineage. See [analytics](ANALYTICS.md).
+- Keep live ranking SQL on the governed serving view. Run it only on demand,
+  with the same restricted transactions and timeout as individual reads.
+  Check plans on the pilot before adding persistent indexes or derived tables.
+- Keep all model-chosen tools argument-free. The application binds the exact
+  selection. The independent [MCP reader](MCP.md) is a private operator
+  subprocess with bounded arguments and no network listener or inference.
+- At most five price rules per active tab, checked on refresh and every
+  five minutes. Store only 50 session events. External delivery, persistent
+  watchlists and overnight checks are outside this private release.

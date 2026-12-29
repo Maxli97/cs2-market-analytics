@@ -22,7 +22,8 @@ def check():
                      patch("dashboard.project_ai.ProjectAI._request") as model, \
                      patch("dashboard.research.model_route") as bedrock:
                     session.run()
-                    assert not session.exception and len(session.metric) == 8 and session.dataframe
+                    assert not session.exception and len(session.metric) == 12 and session.dataframe
+                    assert session.metric[-1].label in ("7 日波动率", "7-day volatility")
                     assert session.text_input and session.checkbox[0].disabled
                     assert not session.checkbox[0].value
                     next(b for b in session.button if b.label in ("查询并查看依据", "Retrieve evidence")).click().run()
@@ -39,7 +40,7 @@ def check():
             assert a.title[0].value == "CS2 跨市场价格查询"
             a.radio(key="ui_language").set_value("English").run()
             assert a.title[0].value == "The market, in perspective."
-            assert not a.exception and len(a.metric) == 8
+            assert not a.exception and len(a.metric) == 12
             assert not a.checkbox[0].value and a.checkbox[0].disabled
             next(button for button in a.button if button.label == "Retrieve evidence").click().run()
             assert not a.exception and a.dataframe and not a.warning

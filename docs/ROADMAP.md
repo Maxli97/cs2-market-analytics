@@ -80,6 +80,11 @@ Glue, Athena and Parquet are no longer baseline deliverables in this proposal.
 | Optimization & Testing | PostgreSQL indexes, queries, data validation and tests | 6 |
 | **V2 total** | | **36** |
 
+V2 acceptance covers the [metric definitions and session alerts](ANALYTICS.md)
+and the [private MCP tools](MCP.md). Run the offline suite and the restricted
+host checks in `test.host_rankings`, `test.host_analytics` and
+`test.host_dashboard`. Deployment evidence is tracked in [STATUS.md](../STATUS.md).
+
 ## V3 — Liquidity & Forecasting
 
 | Component | Scope | Estimated hours |

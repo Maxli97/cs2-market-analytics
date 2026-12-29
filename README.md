@@ -67,11 +67,11 @@ The target design was aligned with the revised
 
 ### V2 — Advanced Query & Market Analytics
 
-- [ ] Historical price analysis
-- [ ] Price changes, moving averages and volatility
-- [ ] Cross-market spreads, lowest-price and price-movement rankings
-- [ ] Advanced interactive dashboard
-- [ ] AI tool/MCP integration, price thresholds and proactive notifications
+- [x] [Historical price analysis](docs/ANALYTICS.md) with separate daily sources
+- [x] Price changes, moving averages and volatility
+- [x] Cross-market spreads, lowest-price and price-movement rankings
+- [x] Bilingual charts, filters and ranked-item navigation
+- [x] Research tools, [private MCP reader](docs/MCP.md) and in-session threshold alerts
 - [ ] PostgreSQL query/index optimization and additional validation
 
 ### V3 — Predictive Analytics & Market Intelligence
@@ -236,7 +236,7 @@ for the distinction between completed requests and available prices.
 - An on-demand DAG handles bounded replay of saved hours.
 - Each published live batch updates UTC daily samples.
 - The manual `cs2_provider_daily` DAG imports provider history independently of S3 replay.
-- V2 analytics and V3 model training remain pending.
+- V2 analytics are tracked in [STATUS.md](STATUS.md). V3 model training remains pending.
 
 Collection frequency does not guarantee that all
 upstream marketplaces refresh at the same frequency.

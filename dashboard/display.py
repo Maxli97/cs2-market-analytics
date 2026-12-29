@@ -37,6 +37,31 @@ _COLUMNS = {
     "provider_price_usd": ("OpenSkin 历史价格（USD）", "OpenSkin historical price (USD)"),
     "volume": ("当日交易量", "Daily volume"),
     "volume_24h": ("滚动 24 小时交易量", "Rolling 24h volume"),
+    "item_label": ("商品", "Item"),
+    "rank": ("排名", "Rank"),
+    "revision": ("导入版本", "Import revision"),
+    "raw_price": ("原始日价（USD）", "Raw daily price (USD)"),
+    "price": ("有效日价（USD）", "Valid daily price (USD)"),
+    "ma7": ("7 日均价（USD）", "7-day MA (USD)"),
+    "ma30": ("30 日均价（USD）", "30-day MA (USD)"),
+    "change_1d_pct": ("1 日涨跌幅", "1-day change"),
+    "change_7d_pct": ("7 日涨跌幅", "7-day change"),
+    "volatility_7d_pct": ("7 日波动率", "7-day volatility"),
+    "start_price": ("期初价（USD）", "Start price (USD)"),
+    "end_price": ("期末价（USD）", "End price (USD)"),
+    "start_date": ("期初日期（UTC）", "Start date (UTC)"),
+    "end_date": ("期末日期（UTC）", "End date (UTC)"),
+    "change_usd": ("涨跌额（USD）", "Change (USD)"),
+    "change_pct": ("涨跌幅", "Change"),
+    "low_markets": ("最低价市场", "Lowest markets"),
+    "high_markets": ("最高价市场", "Highest markets"),
+    "low_ask": ("最低卖价（USD）", "Lowest ask (USD)"),
+    "high_ask": ("最高卖价（USD）", "Highest ask (USD)"),
+    "market_count": ("可比市场数", "Eligible markets"),
+    "spread_usd": ("价差（USD）", "Spread (USD)"),
+    "spread_pct": ("相对价差", "Relative spread"),
+    "oldest_source_at": ("最早来源时间（UTC）", "Oldest source (UTC)"),
+    "newest_source_at": ("最新来源时间（UTC）", "Newest source (UTC)"),
     "request_id": ("请求编号", "Request ID"),
     "received_at": ("接收时间（UTC）", "Received at (UTC)"),
     "wire_sha256": ("原始响应校验值（SHA-256）", "Raw response SHA-256"),
@@ -71,6 +96,9 @@ _TOOLS = {
     "latest_prices": ("最新报价", "Latest quotes"),
     "daily_prices": ("每日卖价统计", "Daily ask statistics"),
     "provider_daily": ("OpenSkin 历史日线", "OpenSkin daily history"),
+    "price_trends": ("OpenSkin 日线趋势", "OpenSkin daily trends"),
+    "observed_trends": ("每日采集趋势", "Observed ask trends"),
+    "market_spread": ("跨市场价差", "Cross-market spread"),
     "local rules": ("本地规则", "Local rules"),
     "local fallback": ("已切换至本地查询", "Local fallback"),
     "OpenAI tool selection": ("OpenAI 选择查询工具", "OpenAI tool selection"),
@@ -135,6 +163,8 @@ def timestamp(value, lang):
 
 
 def _cell(field, value, lang):
+    if field in {"low_markets", "high_markets"}:
+        return ("、" if lang == "zh" else ", ").join(market_label(k, lang) for k in value)
     if field in {"market_code", "market"}:
         return market_label(value, lang)
     if field in {"ask_state", "freshness_status"}:

@@ -1,11 +1,13 @@
 """Allowlisted, parameterized PostgreSQL reads; no arbitrary SQL interface."""
 
 from collections import OrderedDict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import os
 from threading import BoundedSemaphore, Lock
 from time import monotonic
+
+from dashboard.trends import LOOKBACK_DAYS
 
 
 SEARCH = """SELECT market_hash_name FROM core.dim_item
@@ -29,6 +31,10 @@ missing_sample_count,invalid_sample_count,mean_observed_ask,min_observed_ask,max
 first_observed_ask,last_observed_ask,first_observed_at,last_observed_at
 FROM marts.daily_prices WHERE market_hash_name=%s AND price_date >= %s
 ORDER BY price_date DESC,market_code LIMIT 1830"""
+TREND_OBSERVATIONS = """SELECT price_date,market_code,observed_sample_count,valid_sample_count,
+missing_sample_count,invalid_sample_count,ask_sum,mean_observed_ask,first_observed_at,last_observed_at
+FROM marts.daily_prices WHERE market_hash_name=%s AND price_date >= %s AND price_date < %s
+ORDER BY price_date DESC,market_code LIMIT 1970"""
 PROVIDER = """SELECT market_code,first_day,last_day,revision,request_id,wire_sha256,
 received_at,samples FROM marts.provider_daily
 WHERE market_hash_name=%s ORDER BY market_code LIMIT 5"""
@@ -60,7 +66,7 @@ _CACHE_LOCK = Lock()
 def _cache_key(connection, publication, sql, params):
     # Only cache public projections of immutable scalar values. Provider
     # revisions advance separately and latest prices expire at query time.
-    if not publication or sql not in (SEARCH, DAILY, HISTORY):
+    if not publication or sql not in (SEARCH, DAILY, HISTORY, TREND_OBSERVATIONS):
         return None
     info = connection.info
     if sql == HISTORY:
@@ -212,6 +218,15 @@ class ReadOnlyTools:
     def provider_daily(self, name):
         self._name(name)
         return self._query(PROVIDER, (name,))
+
+    def trend_observations(self, name, days, as_of):
+        """Use one shared UTC boundary for the chart and its warm-up data."""
+        self._name(name)
+        days = _bound(days, 1, 365, "days")
+        if type(as_of) is not date or as_of > datetime.now(timezone.utc).date():
+            raise ValueError("Expected an exclusive UTC cutoff for completed days")
+        first = as_of - timedelta(days=days + LOOKBACK_DAYS)
+        return self._query(TREND_OBSERVATIONS, (name, first, as_of))
 
     def health(self):
         rows = self._query(HEALTH)
