@@ -16,18 +16,47 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### Provider history candidate, 2026-12-29
+### Application acceptance, 2026-12-29
+
+- Updated the existing pilot with selected application files from
+  `23def16` over the original `e61cb24` archive. Verified their combined
+  SHA-256 against Git. The original stack template still pins the older
+  archive. No infrastructure resize, new paid model or automatic deletion.
+- Production Streamlit health returned ok. The restricted reader smoke test
+  passed. AppTest rendered eight metrics and three tables after a question,
+  with no exceptions. The isolated provider question returned two tables,
+  and its SQL tool covered 150 possible market dates for one item.
+  Streamlit reported a future width API deprecation in logs.
+- Isolated dbt build passed all 11 steps and the live dbt test passed all
+  nine checks, including ledger versus daily coverage. The isolated retention
+  fixture rejected a corrupted aggregate, preserved five latest references
+  and rolled back the removal of 115 synthetic rows. No live data was removed.
+- All four CloudWatch alarms showed OK with actions enabled. Delivery of a
+  failure notification is untested. The three DAGs were active. Only the
+  hourly reconciliation DAG had a next scheduled run.
+- The live dry run for Dec 28 UTC reconstructed all 24 stages from S3.
+  All batch and staging digests matched. Reconciled 5,640,480 samples and
+  235,020 daily groups. No deletion was eligible or performed. A StatTrak
+  query returned 225 hourly rows and 15 daily rows. The dashboard could
+  read the provider view but could neither read raw responses nor insert
+  series. No provider snapshot was published in the production database.
+- In the 18:00 UTC collection slot, positive ask median source ages at
+  observation were 23 minutes (Buff), 22 minutes (CSFloat), 4h03 (Skinport),
+  31h11 (Steam) and 24 minutes (YouPin), truncated to whole minutes.
+  No market has a verified v1 quote-age guarantee. Keep comparisons gated.
+
+### Provider history, 2026-12-29
 
 - Verified five 500-name daily responses for Nov 29 through Dec 28 UTC.
   All names were present, including 107 empty series. No gap filling.
   The complete 47,004-name plan is 475 serial requests. Separate provider
   tables retain request scope, raw wire bytes, revisions and sparse dates.
-  The manual DAG has no recurring schedule. Cloud acceptance pending.
+  The manual DAG has no recurring schedule. Full production import pending.
 - The isolated host database accepted five requests across three names.
   The incomplete revision exposed zero rows. Resume published 15 series
   and 417 points. Repeating the run added nothing. Airflow parsed the DAG.
 - 120 offline tests passed with the dashboard, restoration and routing changes.
-  Candidate release includes bounded daily and hourly tools, optional model
+  The release includes bounded daily and hourly tools, optional model
   routing, gap reporting and an explicit per-day recovery audit.
 
 ### Overnight acceptance on 2026-12-29
@@ -182,16 +211,14 @@ remain local and must not be uploaded to GitHub.
 
 ## Open issues and next task
 
-- Adopted [30-day hourly retention](docs/DATA_MODEL.md#retention-and-reconstruction)
-  with long-term daily metrics and compressed S3 evidence. Documentation only.
-  No cleanup, expiration or resizing is active. Reconcile the dashboard's
-  31-day option, pinned latest rows and correction recovery before enforcement.
+- Review [V1 operations](docs/V1_OPERATIONS.md) before the first live
+  retention decision. No cleanup, expiration or resizing is active.
+  Verify correction recovery and obtain approval before live removal.
 - Continue monitoring hourly coverage and growth. Check actual charges and
   storage before any extension. End-of-trial schedules do not remove storage.
 - Keep inference disabled while Bedrock requires account-owner verification.
   Do not change the account plan or add a paid provider without approval.
-- Verify provider ask/bid/fees, timestamp meaning, currency coverage, per-market
-  freshness and historical endpoint grain before authoritative publication.
+- Verify fees, timestamp meaning and per-market source expiry before rankings.
   Collection success alone cannot make an old source quote fresh.
 - Test failure notifications and recovery. Provider history is outside S3 replay.
 - Test database size with indexes, bounded staging, backup growth, live query

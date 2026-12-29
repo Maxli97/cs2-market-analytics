@@ -1,0 +1,99 @@
+# V1 operations and acceptance
+
+## Provider daily snapshots
+
+The [OpenSkin v1 pricing API](https://openskin.dev/) and the saved OpenAPI
+contract distinguish Steam bids and asks, Skinport lowest listings, CSFloat
+highest buy orders and the original CNY quotes for Buff163 and YouPin.
+The pipeline retains native amounts and source timestamps. Fees, net proceeds,
+execution prices and source expiry guarantees cannot be inferred from these
+fields. The v1 health endpoint reports source status and update times.
+Individual quote age can differ considerably. Run `warehouse/freshness.sql`
+to inspect coverage. The two-hour diagnostic uses the existing collection-age
+window. It does not authorize setting source thresholds or ranking prices.
+
+The on-demand `cs2_provider_daily` DAG takes a revision label and inclusive
+UTC dates. It accepts up to 30 completed dates. An example configuration for
+an approved run is
+
+```json
+{"label":"daily_20261228_v1","first":"2026-11-29","last":"2026-12-28"}
+```
+
+1. Check remaining host hours, storage and the provider's rate-limit guidance.
+   For 47,004 names and five markets the plan has 475 requests and at most
+   7,050,600 daily points. One 500-name page in each market returned 58,054
+   points, 107 empty series and 519,694 compressed bytes. A linear estimate
+   of roughly 49 MB of wire data excludes PostgreSQL, JSON and WAL overhead.
+   Coverage and latency vary by page. Allow for retries and the host stop.
+2. With approval, trigger once. The loader commits the catalog plan first,
+   then writes each validated response and all of its item series in one
+   transaction. Network calls are serial with a two-second minimum pause.
+   Transient failures allow two retries with backoff. HTTP 429 saves a
+   global pause. Review `provider.pause` and Retry-After before operator
+   intervention. No automatic unpause or recurring provider traffic.
+3. Resume an interrupted run with the same label and dates. Existing
+   checkpoints skip network access. A changed date range requires a new
+   label. Only a completed revision is visible in `marts.provider_daily`.
+   Earlier revisions remain for audit. A new completed snapshot replaces
+   the entire displayed window. Use a new revision for source corrections.
+4. Reconcile counts and scope before reporting success. Missing days stay
+   missing. Empty arrays are valid. An omitted item fails validation.
+   Arrays store the exact provider price string, volume and rolling 24-hour
+   volume in that order. The original wire bytes preserve source timestamps.
+
+```sql
+SELECT r.label, r.expected, r.completed_at, count(b.received_at) AS received,
+       sum(b.points) AS points, sum(b.empty_count) AS empty_series,
+       sum(octet_length(b.wire)) AS wire_bytes
+FROM provider.run r JOIN provider.batch b ON b.run_id=r.id
+GROUP BY r.id ORDER BY r.id DESC LIMIT 5;
+
+SELECT revision, market_code, count(*) AS series,
+       count(*) FILTER (WHERE samples='{}'::jsonb) AS empty_series
+FROM marts.provider_daily GROUP BY revision,market_code;
+```
+
+The dashboard role reads the serving view only. In the research tab, latest
+quotes, observed daily statistics and OpenSkin history are separate tools.
+Tool selection defaults to local keyword rules. The optional Bedrock mode
+uses at most two requests per click including a documentation explanation.
+Both use the same 300-attempt monthly limit. Never enable it until approved
+and verified. SQL evidence remains separate from generated explanations.
+
+## Daily integrity and retention
+
+Run the following as the loader from the application root, with the loader
+environment already set. It reads one complete UTC day. No apply flag is
+needed for verification.
+
+```bash
+/opt/cs2/venv/bin/python -m src.retention 2026-12-28
+```
+
+The audit regenerates each stage from S3 one hour at a time. It checks raw
+and row digests, receipt times, slot identities and dbt publication marks.
+Under the publication lock it checks the ledger again and compares actual
+row counts, daily sample classes, sums, extrema, first and last valid asks
+and timing. The latest-state foreign key protects pinned observations.
+Partial or already compacted days fail closed. Unknown times remain untouched.
+
+The optional reviewed-day operation is deliberately unscheduled. Before any
+live use, obtain explicit removal approval, check for open corrections, verify
+backups and review the dry run. Never bypass published ledger checks to
+restore history into live aggregates. Corrections needing an older day must
+be reconstructed separately and reconciled before any replacement.
+
+Run `python -m test.host_retention` only in an isolated, empty ingestion
+database named with the `cs2_accept_` prefix. The test uses synthetic source
+objects and rollback transactions. Production data is unnecessary.
+
+## Failure signals
+
+The hourly sync reports exit code 3 for missing interior hours or remaining
+work. The wrapper tests valid publications first, then signals the incomplete
+range through the existing host failure metric and Airflow retry. Hard errors
+fail immediately. A trailing collection outage is covered by the separate
+90-minute missing-publication alarm. Check Airflow import errors, task logs,
+`ops.ingestion_batch.tested_at`, CloudWatch alarm history and SNS subscription
+status independently. An alarm in OK state does not prove email delivery.

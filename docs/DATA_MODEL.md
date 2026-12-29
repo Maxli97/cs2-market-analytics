@@ -254,8 +254,8 @@ These are acceptance requirements, not a claim that database tests have run.
 
 ## Retention and reconstruction
 
-Adopted on 2026-12-27. The 30-day policy is documented, with implementation
-and a recovery trial still pending. The pilot currently keeps all loaded rows.
+Adopted on 2026-12-27. The [audit tool](../src/retention.py) defaults to
+read-only reconstruction. The pilot currently keeps all loaded rows.
 
 | Data | Retention | Purpose |
 |---|---|---|
@@ -293,7 +293,7 @@ count. Never average daily means without accounting for their sample sizes.
 Daily statistics cannot reproduce the ordering of intraday prices, simultaneous
 cross-market spreads, or bid histories.
 
-## Offline provider history validation
+## Provider history validation
 
 The locally saved OpenAPI 1.0.0 document describes `POST /v1/history/batch`.
 `src.openskin_history` plans deterministic batches of up to 500 exact item
@@ -308,8 +308,10 @@ the logical request ID to distinguish corrections from repeated processing.
 Keep `history_price_usd` separate from live `ask`. A provider bucket has no
 verified live receipt time. Keep rolling `volume_24h` separate from
 per-bucket `volume`. Missing series cannot be replaced with invented zeros.
-The saved example passed offline validation. The live endpoint, interval
-coverage, unit semantics, historical storage and backfill costs remain open.
+Daily sample requests passed for all five markets. See
+[V1 operations](V1_OPERATIONS.md) for the separate provider schema, sparse
+coverage and replay rules. Intraday provider intervals remain outside the
+verified import. A provider price carries no guaranteed fee adjustment.
 
 ## Remaining evidence and configuration
 

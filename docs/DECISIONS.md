@@ -131,3 +131,19 @@ restore before removals. Historical hourly comparisons beyond the window
 will require reconstruction. The [capacity estimate](AWS_COST_ESTIMATE.md#first-live-capacity-check)
 must be checked against measured growth. This decision records the design.
 No deletion job, data removal, storage resize or S3 expiration was enabled.
+
+## 2026-12-29 — Separate historical snapshots from observed asks
+
+- Keep the five business tables unchanged. The provider schema records
+  immutable request plans and wire responses, with one sparse JSON series
+  per exact variant and market per revision. A bounded 30-date series
+  supports item-level reads without a row per absent bucket. Use a new
+  label for corrections and expose only the newest fully completed revision.
+- Rebuild hourly evidence in scratch storage. Compare staging digests,
+  daily values and current references before considering a reviewed UTC day.
+  No automatic expiry is enabled.
+- Use a fixed allowlist for research tools. The UI supplies the variant and
+  date bounds. Optional model selection cannot submit arguments or SQL.
+  The default path is deterministic while model eligibility is unresolved.
+- Replace Windows curl in the discovery utility after a process crash.
+  The historical measurements remain unchanged.

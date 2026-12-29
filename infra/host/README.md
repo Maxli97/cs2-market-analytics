@@ -62,7 +62,9 @@ is two. `cs2_hourly` reconciles up to 24 missing publications per run.
 For `cs2_backfill` pass UTC hours such as `{"start":"2026-12-27T22:00:00Z",
 "end":"2026-12-27T23:00:00Z"}`. The end is exclusive. Check the logged
 missing hours and remaining batches. Replay reads saved S3 batches only.
-Re-run to drain larger windows. Provider history is a separate workstream.
+Re-run to drain larger windows. The separate manual provider DAG,
+checkpoint rules and non-destructive audit are in
+[V1 operations](../../docs/V1_OPERATIONS.md).
 
 Inspect `/var/log/cs2-bootstrap.log`, `journalctl -u cs2-dashboard`, and
 `journalctl -u cs2-airflow-scheduler`. Pip freezes are saved under `/opt/cs2/`.

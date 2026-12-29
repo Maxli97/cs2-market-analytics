@@ -24,8 +24,8 @@ architecture, data modeling, and analytical processing.
 
 **Current Phase:** V1 — Data Ingestion & Basic Query
 
-The hourly AWS collector has published its first private S3 snapshot.
-[PostgreSQL and dbt](warehouse/README.md), both Airflow DAGs, read-only
+Two overnight cycles reconciled 45 hourly snapshots with no missing slots.
+[PostgreSQL and dbt](warehouse/README.md), the hourly and replay DAGs, read-only
 Streamlit queries and local documentation retrieval passed pilot checks.
 Bedrock inference is disabled pending provider verification. See
 [STATUS.md](STATUS.md) for verified deployments and remaining checks.
@@ -33,7 +33,7 @@ Bedrock inference is disabled pending provider verification. See
 The [12-hour EC2 pilot](docs/AWS_COST_ESTIMATE.md) keeps hourly collection
 independent of the 07:00–19:00 analytics window (UTC−07:00).
 [Overnight catch-up](docs/LOCAL_INGESTION.md#overnight-catch-up) is tested
-locally. The [host runbook](infra/host/README.md) describes catch-up,
+locally and on the host. The [host runbook](infra/host/README.md) describes catch-up,
 validation and private dashboard access.
 
 The target design was aligned with the revised
@@ -45,7 +45,8 @@ The target design was aligned with the revised
 
 - [ ] OpenSkin API integration
 - [x] Hourly automated data collection
-- [ ] Historical backfill with checkpoints, retries and idempotent recovery
+- [x] Historical import with per-batch checkpoints and bounded retries in isolation
+- [ ] Full-catalog provider snapshot acceptance
 - [x] Amazon S3 Bronze raw JSON storage and offline replay tests
 - [x] PostgreSQL staging and five core business tables with keys and indexes
 - [x] Python JSON validation, field mapping and batch loading
@@ -271,9 +272,10 @@ uses a content-addressed replay directory and records replay time separately.
 Supply an original timestamp only with trustworthy collection evidence.
 See [local ingestion report](docs/LOCAL_INGESTION.md) for evidence and limitations.
 
-The original discovery utility `python src/validate_openskin.py` is retained for
-historical reproduction and still uses Windows `curl.exe`; new tools use
-`http.client.HTTPSConnection` with verified TLS.
+The discovery utility `python src/validate_openskin.py` now uses
+`http.client.HTTPSConnection` with verified TLS. The original measurements
+remain historical. See [V1 operations](docs/V1_OPERATIONS.md) for the
+provider workflow, read-only evidence tools and retention checks.
 
 ## Testing
 

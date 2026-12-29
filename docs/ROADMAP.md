@@ -15,8 +15,9 @@ This roadmap does not authorize AWS deployment.
   field mapping and quote freshness rules.
 - [x] Local Bronze collector and approved EventBridge/Lambda hourly collection
   into immutable S3 raw batches with UTC observation times and source lineage.
-- [ ] Historical API validation and controlled backfill: batches, checkpoints,
-  retries, idempotency and recovery.
+- [x] Historical API sample validation, batch checkpoints, bounded retries
+  and isolated resume/replay.
+- [ ] Full-catalog 30-day import and reconciliation.
 - [x] PostgreSQL on EC2, temporary staging, five business tables, keys and indexes.
 - [x] Python JSON validation, field conversion and batch loading into staging.
 - [x] Incremental PostgreSQL publication, UTC daily samples and dbt serving checks.
@@ -25,9 +26,11 @@ This roadmap does not authorize AWS deployment.
 - [x] Private document retrieval with separate SQL evidence.
 - [ ] Python/dbt data quality gates, market-specific freshness, CloudWatch and SNS.
 - [ ] Verify freshness thresholds before enabling current-price rankings.
-- [ ] Verify restoration, latest-row protection and a 30-day hourly window
-  while retaining long-term UTC daily statistics and S3 Bronze.
-- [ ] AI Agent tool calling and RAG over schema/metric docs; price answers from SQL.
+- [x] Isolated latest-row protection, rollback and 30-day boundary tests.
+- [x] Reconstruct a full live UTC day from S3 and reconcile daily statistics.
+- [ ] Review live retention eligibility and correction handling before enabling cleanup.
+- [x] Bounded SQL routing, documentation retrieval and simulated Bedrock tool selection.
+- [ ] Verify model tool calling and grounded explanations against a live eligible model.
 - [ ] Integration tests, failure/replay checks, deployment review and approval.
 
 ### Proposal effort breakdown
