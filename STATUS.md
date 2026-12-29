@@ -1,20 +1,38 @@
 # Project Status
 
-Last verified: 2026-12-27 (UTC).
+Last verified: 2026-12-29 (UTC).
 
 ## Current phase
 
 V1 — The AWS pilot is in progress. The budget, hourly ingest and analytics
 stacks reached CREATE_COMPLETE in us-east-1. The first scheduled cloud batch,
 database publication, two DAG runs and private dashboard checks passed.
-Bedrock inference is blocked by account verification. The first automatic
-stop/start and overnight reconciliation still need live evidence.
+Bedrock inference is blocked by account verification. Two overnight cycles
+passed. V1 acceptance remains open.
 
 The eight handoff files were absent in the actual clean workspace at
 fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuilding
 them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
+
+### Overnight acceptance on 2026-12-29
+
+- Host journals (UTC−07) showed shutdown at 19:00:47 on Dec 27 and
+  19:00:49 on Dec 28. Boot logs resumed at 07:00:38 and 07:00:37 the
+  following mornings. Scheduled Airflow runs processed 12 overnight slots
+  each and finished at 07:07:58 and 07:08:57. All 23 hourly tasks succeeded
+  on their first attempt. The separate replay DAG had one successful run.
+- At 19:10 UTC, all 45 expected hours from Dec 27 22:00 through Dec 29
+  18:00 UTC had nonempty gzip and manifest objects written in their slot.
+  PostgreSQL had the same 45 distinct hours, all published and tested.
+  Per-batch history counts matched the ledger. History and the sum of daily
+  observed samples both reached 10,575,900. Latest held 235,020 rows.
+- PostgreSQL, Airflow scheduler and Streamlit were active. Streamlit health
+  returned ok. The cs2 database grew from 158 to 3,138 MiB. Root filesystem
+  use grew from 4,520 to 8,277 MiB, with 84,870 MiB available (9% used).
+  This includes system overhead. Recheck before extending the trial.
+- All 109 offline tests passed again. No cleanup or deployment was performed.
 
 ### AWS acceptance on 2026-12-27
 
@@ -154,9 +172,7 @@ remain local and must not be uploaded to GitHub.
   with long-term daily metrics and compressed S3 evidence. Documentation only.
   No cleanup, expiration or resizing is active. Reconcile the dashboard's
   31-day option, pinned latest rows and correction recovery before enforcement.
-- Check the 19:00 stop, overnight S3 continuity and the 07:00 restart.
-  Verify all pending hours are published once and the next dbt run passes.
-  Measure disk growth after 24 distinct batches. Check actual charges and
+- Continue monitoring hourly coverage and growth. Check actual charges and
   storage before any extension. End-of-trial schedules do not remove storage.
 - Keep inference disabled while Bedrock requires account-owner verification.
   Do not change the account plan or add a paid provider without approval.
