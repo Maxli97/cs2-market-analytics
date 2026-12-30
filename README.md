@@ -13,7 +13,8 @@ multi-market price comparison and historical analytics.
 
 The platform collects market data hourly. Streamlit and the optional AI
 assistant share bounded, read-only SQL tools over tested PostgreSQL data.
-Market analytics, liquidity and forecasting are later phases.
+The private [V3 analysis panel](docs/V3.md) compares liquidity, flags
+unusual price changes and evaluates experimental close forecasts.
 
 This project is developed as a Data Engineering portfolio
 project, with a focus on reliable data pipelines, cloud
@@ -44,7 +45,7 @@ validation and private dashboard access.
 The target design was aligned with the revised
 [project proposal](docs/project%20proposal.docx) on 2026-10-30.
 
-## Planned Features
+## Feature Status
 
 ### V1 — Data Ingestion & Basic Query
 
@@ -80,12 +81,17 @@ Alerts require a connected tab. External notifications are disabled.
 
 ### V3 — Predictive Analytics & Market Intelligence
 
-- [ ] Market liquidity analysis
-- [ ] Price anomaly detection
-- [ ] Feature engineering
-- [ ] Price forecasting models
-- [ ] Time-series backtesting
-- [ ] Model evaluation and visualization
+- [x] Fresh same-market bid–ask spreads and verified Steam activity
+- [x] Price anomaly detection and interactive flags
+- [x] Return, volatility and optional daily volume features
+- [x] Separate next-close and seventh-day experimental forecasts
+- [x] Walk-forward backtests against persistence on matched dates
+- [x] MAE, RMSE, direction counts and bilingual replay charts
+
+Open **预测与分析 / Forecasts & analysis** after selecting an exact variant.
+In a [1,000-variant archive replay](docs/V3.md#reproduce-the-archived-benchmark)
+the last-close baseline usually outperformed the price-only model.
+Forecasting functionality passed host checks. Predictive value remains unproven.
 
 ## Data Source
 
@@ -240,7 +246,8 @@ for the distinction between completed requests and available prices.
 - An on-demand DAG handles bounded replay of saved hours.
 - Each published live batch updates UTC daily samples.
 - The manual `cs2_provider_daily` DAG imports provider history independently of S3 replay.
-- V2 analytics are tracked in [STATUS.md](STATUS.md). V3 model training remains pending.
+- The paired daily refresh starts at 08:15 UTC−07. V3 fits both horizons
+  on demand using the published window. See [STATUS.md](STATUS.md).
 
 Collection frequency does not guarantee that all
 upstream marketplaces refresh at the same frequency.

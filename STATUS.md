@@ -8,7 +8,8 @@ V1 pilot functional acceptance passed on 2026-12-29. The AWS trial remains
 active on its original schedule. Three overnight cycles, the full provider
 import, opt-in OpenAI answers with citations, AI session controls and
 the host alarm email path passed. Bedrock remains disabled. The private V2
-release passed functional acceptance on the same host. V3 is in acceptance.
+release passed functional acceptance on the same host. Private V3 passed
+functional checks on 2026-12-30. Its forecasts remain experimental.
 See [operational follow-up](#operational-follow-up) for
 the limits of this acceptance.
 
@@ -18,7 +19,7 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### V3 candidate, 2026-12-30 UTC
+### V3 private release, 2026-12-30 UTC
 
 - Added the [forecast and analysis panel](docs/V3.md) with independent
   one- and seven-day ridge models, chronological replay, MAE/RMSE and
@@ -33,7 +34,28 @@ them. Existing committed code and historical raw files were retained.
 - The first isolated host check found undocumented non-Steam daily counts.
   V3 now excludes them from all activity and model inputs. The complete
   seven-day Steam board was empty, so a separate single-date board was
-  added. All 319 offline tests passed. Host revalidation is pending.
+  added. All 319 offline tests passed.
+- Release `d14a860` passed the isolated host checks. The installed files
+  matched the candidate hash. Restarted only the dashboard. PostgreSQL
+  reads, Streamlit health, the existing scheduler and private listener were
+  healthy. No chargeable model call, new dependency or resource was needed.
+- The restricted reader rechecked both horizons, single-item and global
+  diagnostics, and the bilingual selection flow. For one reference variant,
+  four of five markets qualified for both forecasts. The fifth lacked
+  consecutive closes. The Dec 29 origin targets Dec 30 and Jan 5. In the
+  installed directory, two anomaly screens, a spread screen and both
+  activity screens took 0.228–0.919 s each. The single-date Steam and
+  CSFloat spread boards each returned 20 rows. The seven-day board stayed
+  empty rather than substituting incomplete volume.
+- A separate browser render of the same chart builders on archived data
+  verified 18 one-day and six seven-day replay dates, a flagged move and
+  hover values. The host UI checks used Streamlit AppTest. Existing K-line,
+  ranking navigation, MCP and guest/approval tests passed in isolation.
+- A second, non-overlapping group of 500 variants confirmed the weak
+  benchmark. Across 1,000 variants the price-only model had lower MAE for
+  107 of 1,635 eligible series (one day) and 464 of 1,624 (seven days).
+  These are historical simulations on the same 30 dates. No live forward
+  accuracy or advantage over persistence has been established.
 
 ### Live V2 research and price alert acceptance, 2026-12-30 UTC
 
