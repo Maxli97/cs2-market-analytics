@@ -19,7 +19,13 @@ def daily_rollup(request, wire):
     first, last = (date.fromisoformat(request[key]) for key in ("from", "to"))
     if request["interval"] != "hourly" or not 0 <= (last - first).days < 30:
         raise ValueError("Expected 1–30 dates of hourly history")
-    batch = validate_history(request, wire)
+    return rollup_validated(request, validate_history(request, wire))
+
+
+def rollup_validated(request, batch):
+    """Reduce already-scoped, validated hourly points. Never persist the wire."""
+    if request["interval"] != "hourly" or batch["request_id"] != request_id(request):
+        raise ValueError("Expected matching hourly evidence")
     grouped = {name: {} for name in request["items"]}
     for point in batch["rows"]:
         stamp = datetime.fromisoformat(point["source_bucket_utc"])

@@ -317,3 +317,18 @@ schedule. The following describes a possible future deployment only.
   and actual non-Steam counts disagree. Preserve all source fields but use
   only Steam per-day volume as traded units. Keep the single-date board
   separate from the seven-date board. Never fill gaps to generate a rank.
+
+## 2026-12-30 — One-off annual daily archive
+
+- Keep a frozen paired 30-day seed plus 335 earlier dates independent of
+  live serving. Retrieve all date ranges, even when probes were empty.
+  Retain only native daily samples, hourly-derived daily bars and audit
+  metadata. Never use sparse or absent data as evidence of zero trading.
+- Run on the existing scheduled host, inside its daytime window, with one
+  provider reader at a time. Respect the shared rate-limit pause and guard
+  disk headroom, forecast archive size and attempt count. Do not expand
+  storage, buy a subscription, change host schedules or invoke models.
+- The private annual view exposes only a verified import. Daily-only
+  storage permits checks of counts, source identity, bar feasibility,
+  stored data digests and continuity of planned requests. Raw hourly
+  responses are intentionally unavailable for subsequent replay.

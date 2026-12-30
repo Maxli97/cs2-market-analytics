@@ -19,6 +19,19 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### One-year daily archive, preparation on 2026-12-30 UTC
+
+- The agreed calendar is Dec 30 2025 to Dec 29 2026 inclusive. Reuse
+  the final 30 closed dates from the paired publication. A five-name
+  availability probe returned 335 earlier dates for Steam. On other
+  markets the first returned dates in this sample were in late June.
+  These observations do not establish full-catalog coverage.
+- Added a finite [worker](src/annual_history.py), [archive](warehouse/annual.sql),
+  [manual DAG](dags/annual_history.py) and [audit](src/audit_annual.py).
+  The plan covers 47,004 exact variants, five markets and both series in
+  2,090 requests before retries. The 24 focused offline checks passed.
+  Full import, audit and billing checks remain pending.
+
 ### V3 private release, 2026-12-30 UTC
 
 - Added the [forecast and analysis panel](docs/V3.md) with independent
