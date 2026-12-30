@@ -85,6 +85,11 @@ and the [private MCP tools](MCP.md). Run the offline suite and the restricted
 host checks in `test.host_rankings`, `test.host_analytics` and
 `test.host_dashboard`. Deployment evidence is tracked in [STATUS.md](../STATUS.md).
 
+- [x] Verify four opted-in questions with the live model, matching SQL
+  evidence, correctly scoped explanations and citations.
+- [x] Observe actual five-minute checks in a connected browser, including
+  upward and downward price crossings, a negative control and deduplication.
+
 The approved [paired daily refresh](V1_OPERATIONS.md#paired-rolling-daily-refresh)
 is enabled on the existing scheduler. Its first scheduled publication passed
 on Dec 30, 2026, including automatic resume, catalog reconciliation, all 950

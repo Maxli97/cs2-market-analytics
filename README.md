@@ -75,6 +75,7 @@ The target design was aligned with the revised
 - [x] Bounded PostgreSQL queries, verified index plans and ranked-result checks
 
 The private deployment passed [host acceptance](STATUS.md) on 2026-12-29.
+Live AI answers and automatic in-session price alerts passed on 2026-12-30.
 Alerts require a connected tab. External notifications are disabled.
 
 ### V3 — Predictive Analytics & Market Intelligence

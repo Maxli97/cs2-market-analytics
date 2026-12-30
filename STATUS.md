@@ -25,10 +25,31 @@ them. Existing committed code and historical raw files were retained.
   tool and cited the retrieved guide. Independent arithmetic matched the
   eligible spread, seven-day change, volatility and 30-day moving average.
   Three explanations also claimed the price inputs were unavailable, despite
-  SQL displaying the results. The candidate makes the requested values
+  SQL displaying the results. Release `2f600d8` makes the requested values
   explicit and limits these explanations to calculation rules.
-- See [the regression checks](test/test_live_answer_contract.py). Host
-  verification and a real-time alert cycle are still in progress.
+- All 303 offline tests, 38 targeted host tests and the isolated Streamlit
+  and MCP checks passed. See the [regression tests](test/test_live_answer_contract.py).
+  The deployed files matched the verified candidate. The same four questions
+  passed in the live private browser after deployment. Each used OpenAI tool
+  selection and a cited explanation, with eight requests in the second round.
+  Price evidence stayed in the application. Change, volatility and average
+  outputs agreed with independent Decimal calculations on the daily closes,
+  including unavailable indicators. The price comparison matched the two
+  eligible asks at query time.
+- Without a click or refresh, the alert panel rechecked at 19:39:33.506 UTC,
+  300.114 seconds after the baseline. An equality match retained just one
+  event. A waiting rule and an expired quote generated none.
+- In a separate connected browser session, selected two genuine CSFloat
+  price changes from the incoming snapshot before normal hourly publication.
+  Three rules were waiting with no events at 19:43:54 UTC. Automatic checks
+  at 19:48:54, 19:53:54 and 19:58:54 remained clear. At 20:03:54 the next
+  scheduled check recorded exactly one upward and one downward crossing.
+  The stricter downward threshold stayed clear. Both records matched the
+  19:42:07 UTC receipt. No manual refresh, synthetic quote or early ETL run
+  was used to produce the events.
+- Both temporary AI grants were revoked. All test rules, tabs and the
+  temporary forwarding session were closed. No CLI login cache files or
+  tunnel processes remained. No external price notifications were sent.
 
 ### First scheduled daily publication, checked 2026-12-30 19:23 UTC
 
@@ -190,9 +211,9 @@ them. Existing committed code and historical raw files were retained.
   142 positive points across 150 possible provider dates and markets.
   Observed history for that item covered just two closed UTC dates across
   five markets, including one partial day. Unavailable metrics stay blank.
-  Scheduled alert behavior and model routing were tested with doubles.
-  No five-minute wall-clock alert test, external alert or paid model request
-  was performed. Streamlit still logs a non-blocking width deprecation.
+  This initial round used test doubles for scheduled alerts and V2 model
+  routing. Live acceptance followed on Dec 30. Streamlit logged a non-blocking
+  width deprecation.
 
 ### Windows desktop launcher, 2026-12-29
 
