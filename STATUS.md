@@ -18,6 +18,16 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Paired daily refresh, 2026-12-30 UTC
+
+- Added the [08:15 UTC−07 Airflow DAG](dags/rolling_daily.py), a
+  [resumable worker](src/rolling_daily.py), paired [publication](src/publish_rolling.py)
+  and [read views](warehouse/rolling.sql). The first target is Dec 29 UTC.
+  Both sources use the same frozen catalog and normally revisit three
+  closed dates. The dashboard tracks per-date receipts and displayed lag.
+- All 299 offline tests passed. Host checks and scheduler activation are
+  pending. See the [operating procedure](docs/V1_OPERATIONS.md).
+
 ### Primary hourly-derived candles, 2026-12-30 UTC
 
 - The new [importer](src/load_candles.py) checks the pinned daily archive,

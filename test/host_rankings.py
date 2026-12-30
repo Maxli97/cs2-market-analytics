@@ -6,6 +6,7 @@ from time import perf_counter
 
 from dashboard.rankings import compare_markets, rankings
 from dashboard.sql_tools import ReadOnlyTools
+from dashboard.trends import daily_lineage
 
 
 class _PlanReader(ReadOnlyTools):
@@ -65,6 +66,10 @@ def _check_history(tools, row):
     end = snapshot["last_day"]
     start = end - timedelta(days=7)
     _require(snapshot["first_day"] <= start < end < datetime.now(timezone.utc).date(), "closed UTC dates")
+    receipts = daily_lineage(snapshot)
+    for field in ("request_id", "wire_sha256"):
+        _require(row["start_" + field] == receipts[start][field], "start receipt")
+        _require(row[field] == receipts[end][field], "end receipt")
     for key, day in (("start", start), ("end", end)):
         _require(row[key + "_date"] == day, "endpoint date")
         bar = snapshot["samples"][day.isoformat()]

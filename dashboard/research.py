@@ -11,7 +11,7 @@ from dashboard.candles import candle_trends, compare_daily
 from dashboard.project_ai import ProjectAIError
 from dashboard.rankings import compare_markets
 from dashboard.sql_tools import exact_amount
-from dashboard.trends import daily_trends
+from dashboard.trends import daily_lineage, daily_trends
 
 
 TOOLS = {
@@ -40,6 +40,7 @@ def trend_table(points):
               "mean", "native_price", "close_minus_native", "price", "change_1d_pct", "change_7d_pct",
               "ma7", "ma30", "volatility_7d_pct", "raw_price", "revision", "request_id",
               "received_at", "wire_sha256", "daily_sha256", "native_revision",
+              "native_request_id", "native_received_at", "native_wire_sha256", "native_daily_sha256",
               "valid_sample_count", "observed_sample_count",
               "first_observed_at", "last_observed_at")
     return analytic_table([{k: p[k] for k in fields if k in p
@@ -90,13 +91,15 @@ def provider_table(rows):
         span = (row["last_day"] - row["first_day"]).days
         if not 0 <= span < 30:
             raise ValueError("Invalid provider window")
+        lineage = daily_lineage(row)
         for offset in range(span + 1):
-            day = (row["last_day"] - timedelta(days=offset)).isoformat()
+            date_key = row["last_day"] - timedelta(days=offset)
+            receipt = lineage[date_key]
+            day = date_key.isoformat()
             price, volume, rolling = row["samples"].get(day, (None, None, None))
             result.append({"utc_date": day, "market": row["market_code"],
                            "provider_price_usd": exact_amount(price), "volume": volume,
-                           "volume_24h": rolling, "request_id": row["request_id"],
-                           "received_at": str(row["received_at"]), "wire_sha256": row["wire_sha256"]})
+                           "volume_24h": rolling, **receipt, "received_at": str(receipt["received_at"])})
     return result
 
 

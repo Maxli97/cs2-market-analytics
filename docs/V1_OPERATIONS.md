@@ -1,5 +1,40 @@
 # V1 operations and acceptance
 
+## Paired rolling daily refresh
+
+The existing Airflow scheduler runs `cs2_rolling_daily` at 15:15 UTC,
+08:15 fixed UTC−07. The first scheduled run after deployment is Dec 30,
+2026 at 15:15 UTC and targets Dec 29. The task uses the UTC interval end
+minus one calendar day, including when retried. The independent hourly
+ingestion, morning catch-up and scheduled EC2 hours are unchanged.
+
+Apply `warehouse/rolling.sql` as the loader after both original daily
+snapshots exist. Install the worker, publisher, readers and callback
+before the DAG. The first publication merges with the original snapshots.
+Subsequent publications retain a rolling 30-date display and immutable
+daily checkpoints. Each run normally covers three dates, or more after a
+missed run. Target dates already published are skipped.
+
+At 47,004 variants the worker requests 95 pages for each market and source,
+950 requests before retries. Both endpoints share one catalog, pause and
+advisory lock. Requests are serial with two seconds between batches.
+Only daily summaries, provenance and request scope are persisted. Monitor
+disk use, revision dates and missing end dates. A failed refresh keeps the
+last published pair. A 429 records a shared pause in `provider.pause`.
+Review rate limits before resuming. Do not clear a pause automatically.
+
+To resume an approved incomplete target on the host, rerun that Airflow
+task or use the loader's `python -B -m src.rolling_daily --target YYYY-MM-DD`
+with the same UTC date. Do not trigger the manual native snapshot DAG for
+routine refreshes. It does not advance the paired publication.
+
+```sql
+SELECT r.target, r.first_fetch, r.completed_at, count(b.run_id) AS saved,
+       10 * ((cardinality(r.names) + 499) / 500) AS expected
+FROM provider.roll_run r LEFT JOIN provider.roll_batch b ON b.run_id = r.id
+GROUP BY r.id ORDER BY r.target DESC LIMIT 5;
+```
+
 ## Independent daily summaries from historical hours
 
 For an approved one-off import, use the existing validated catalog directory

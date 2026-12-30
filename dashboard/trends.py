@@ -9,6 +9,44 @@ from src.openskin_bulk import MARKETS
 
 LOOKBACK_DAYS = 29  # MA30 includes the current point and 29 previous UTC dates.
 _DAY = timedelta(days=1)
+_RECEIPT = ("request_id", "wire_sha256", "received_at", "daily_sha256")
+
+
+def daily_lineage(row):
+    """Expand effective UTC dates independently of the visible chart window."""
+    first, last = row["first_day"], row["last_day"]
+    if not 0 <= (last - first).days < 30:
+        raise ValueError("Invalid lineage window")
+    changes = row.get("lineage")
+    fields = _RECEIPT if "daily_sha256" in row else _RECEIPT[:3]
+    if changes is None or changes == {}:
+        current = {key: row.get(key) for key in fields}
+        changes = {}
+    else:
+        if not isinstance(changes, dict):
+            raise ValueError("Expected dated receipt metadata")
+        # A sparse calendar can begin before the first documented receipt.
+        current = dict.fromkeys(fields)
+    schedule = {}
+    for key, receipt in changes.items():
+        start = date.fromisoformat(key) if isinstance(key, str) else None
+        if (start is None or start.isoformat() != key or not isinstance(receipt, list)
+                or len(receipt) != 4 or not all(isinstance(x, str) and x for x in receipt[:2])
+                or not isinstance(receipt[2], (str, datetime))
+                or (receipt[3] is not None and not isinstance(receipt[3], str))):
+            raise ValueError("Invalid daily receipt")
+        schedule[start] = dict(zip(_RECEIPT, receipt))
+    result = {}
+    day = first
+    for start in sorted(schedule):
+        while day < start and day <= last:
+            result[day] = current.copy()
+            day += _DAY
+        current = schedule[start]
+    while day <= last:
+        result[day] = current.copy()
+        day += _DAY
+    return result
 
 
 def _amount(value):
@@ -36,8 +74,10 @@ def _provider(rows, today):
             raise ValueError("Cannot combine different provider snapshots")
         if market in series or not isinstance(row.get("samples"), dict):
             raise ValueError("Expected one sparse series per market")
-        lineage[market] = {key: row.get(key) for key in (
-            "first_day", "last_day", "revision", "request_id", "wire_sha256", "received_at")}
+        lineage[market] = {
+            day: {"first_day": first, "last_day": last, "revision": revision, **receipt}
+            for day, receipt in daily_lineage(row).items()
+        }
         points = series[market] = {}
         for key, sample in row["samples"].items():
             if not isinstance(key, str) or not isinstance(sample, list) or len(sample) != 3:
@@ -127,7 +167,7 @@ def _market_trends(market, points, source, first, last, lineage):
                 returns.append(daily_change)
         if day >= first:
             yield {
-                **lineage, **gap, "raw_price": None, **point,
+                **lineage.get(day, {}), **gap, "raw_price": None, **point,
                 "market_code": market, "price_date": day, "source": source,
                 "price": price, "ma7": _mean(run, 7), "ma30": _mean(run, 30),
                 "change_1d_pct": daily_change, "change_7d_pct": _change(price, prices.get(day - 7 * _DAY)),

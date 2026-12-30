@@ -36,10 +36,10 @@ missing_sample_count,invalid_sample_count,ask_sum,mean_observed_ask,first_observ
 FROM marts.daily_prices WHERE market_hash_name=%s AND price_date >= %s AND price_date < %s
 ORDER BY price_date DESC,market_code LIMIT 1970"""
 PROVIDER = """SELECT market_hash_name,market_code,first_day,last_day,revision,request_id,wire_sha256,
-received_at,samples FROM marts.provider_daily
+received_at,samples,lineage FROM marts.provider_daily
 WHERE market_hash_name=%s ORDER BY market_code LIMIT 5"""
 CANDLES = """SELECT market_hash_name,market_code,first_day,last_day,revision,request_id,
-wire_sha256,daily_sha256,received_at,samples FROM marts.candle_daily
+wire_sha256,daily_sha256,received_at,samples,lineage FROM marts.candle_daily
 WHERE market_hash_name=%s ORDER BY market_code LIMIT 5"""
 HEALTH = """SELECT (SELECT count(*) FROM core.dim_item) AS item_count,
 (SELECT count(*) FROM ops.ingestion_batch WHERE status = 'published') AS published_batches,

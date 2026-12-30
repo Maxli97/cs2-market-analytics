@@ -95,6 +95,14 @@ def render_trends(tools, selected, provider_rows, lang, t):
                          f"Primary revision {end['revision']} · Final date {end['valid']} / 24 valid hours")
     st.caption(t(f"{period}　·　有效天数 {coverage}　·　{source_label}",
                  f"{period}　·　Valid dates {coverage}　·　{source_label}"))
+    if provider:
+        lag = (today - end["price_date"]).days - 1
+        st.caption(t("主日线和原生日线每日 08:15（UTC−7）开始更新，完成核验后同步发布。",
+                     "The daily refresh starts at 08:15 UTC−7. Both series publish together after checks."))
+        if lag > 0:
+            st.info(t(f"当前版本距最近已结束的 UTC 日期还有 {lag} 天。更新完成前仍显示已核验的数据。",
+                      f"The current revision is {lag} day(s) behind the last closed UTC date. "
+                      "Verified prices remain available during refresh."))
     a, b, c, d = st.columns(4)
     price = end["price"]
     amount = exact_amount(price) if price is None or price < 1 else f"{price:,.4f}"

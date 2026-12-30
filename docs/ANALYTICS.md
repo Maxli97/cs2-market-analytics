@@ -1,5 +1,15 @@
 # V2 market analytics
 
+## Daily refresh
+
+The daily job starts at 08:15 fixed UTC−07 (15:15 UTC). Its target is the
+previous completed UTC date. It requests hourly history for the primary
+candles and separate native daily history for comparison. It normally
+rechecks three calendar dates for corrections. Missing dates after downtime
+can expand that request within the last 30 days. Both series remain on the
+last verified publication until the next pair passes all checks. Refresh the
+dashboard to read the newly published window. Coverage varies by market.
+
 ## Price trends and moving averages
 
 The primary chart uses OHLC candles derived from OpenSkin hourly history.

@@ -57,16 +57,30 @@ _HISTORY = """WITH periods AS (
     CROSS JOIN LATERAL jsonb_to_record(samples -> to_char(end_date, 'YYYY-MM-DD'))
         AS b(close numeric, valid integer, hours integer)
     WHERE start_date >= first_day AND end_date < (statement_timestamp() AT TIME ZONE 'UTC')::date
+), ranked AS MATERIALIZED (
+    SELECT *, end_price - start_price AS change_usd,
+           100 * (end_price - start_price) / start_price AS change_pct
+    FROM endpoints
+    WHERE start_price > 0 AND end_price > 0
+      AND start_price < 'Infinity'::numeric AND end_price < 'Infinity'::numeric
+      AND start_valid_hours BETWEEN 1 AND start_hours AND start_hours <= 24
+      AND end_valid_hours BETWEEN 1 AND end_hours AND end_hours <= 24
+      AND start_price >= %s AND end_price {direction} start_price
+    ORDER BY change_pct {order}, market_hash_name, market_code LIMIT %s
 )
-SELECT *, end_price - start_price AS change_usd,
-       100 * (end_price - start_price) / start_price AS change_pct
-FROM endpoints
-WHERE start_price > 0 AND end_price > 0
-  AND start_price < 'Infinity'::numeric AND end_price < 'Infinity'::numeric
-  AND start_valid_hours BETWEEN 1 AND start_hours AND start_hours <= 24
-  AND end_valid_hours BETWEEN 1 AND end_hours AND end_hours <= 24
-  AND start_price >= %s AND end_price {direction} start_price
-ORDER BY change_pct {order}, market_hash_name, market_code LIMIT %s"""
+SELECT r.*,
+       CASE WHEN src.lineage IS NULL OR src.lineage = '{{}}'::jsonb THEN r.request_id
+            ELSE src.lineage -> to_char(r.start_date, 'YYYY-MM-DD') ->> 0 END AS start_request_id,
+       CASE WHEN src.lineage IS NULL OR src.lineage = '{{}}'::jsonb THEN r.wire_sha256
+            ELSE src.lineage -> to_char(r.start_date, 'YYYY-MM-DD') ->> 1 END AS start_wire_sha256
+FROM ranked r
+JOIN LATERAL (
+    SELECT d.lineage FROM marts.candle_daily d
+    WHERE d.market_hash_name = r.market_hash_name AND d.market_code = r.market_code
+      AND d.revision = r.revision
+    LIMIT 1
+) src ON true
+ORDER BY r.change_pct {order}, r.market_hash_name, r.market_code"""
 
 _QUERIES = {
     "cheapest": _LIVE.format(order="low_ask ASC"),

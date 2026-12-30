@@ -42,8 +42,7 @@ def candle_trends(rows, days, *, as_of=None):
     for point in points:
         row = by_market[point["market_code"]]
         bar = row["samples"].get(point["price_date"].isoformat(), {})
-        point.update(source="candles", daily_sha256=row["daily_sha256"],
-                     hours=bar.get("hours", 0), valid=bar.get("valid", 0))
+        point.update(source="candles", hours=bar.get("hours", 0), valid=bar.get("valid", 0))
         for field in ("open", "high", "low", "close", "mean"):
             point[field] = Decimal(bar[field]) if bar.get(field) is not None else None
         if "market_hash_name" in row:
@@ -70,6 +69,7 @@ def compare_daily(points, provider_rows):
                 ctx.prec = max(close.adjusted(), price.adjusted()) - min(
                     close.as_tuple().exponent, price.as_tuple().exponent) + 2
                 delta = close - price
-        compared.append({**point, "native_price": price, "close_minus_native": delta,
-                         "native_revision": match["revision"] if match else None})
+        receipt = {f"native_{key}": match.get(key) if match else None for key in (
+            "revision", "request_id", "wire_sha256", "received_at", "daily_sha256")}
+        compared.append({**point, **receipt, "native_price": price, "close_minus_native": delta})
     return compared

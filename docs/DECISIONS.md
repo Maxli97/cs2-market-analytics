@@ -274,3 +274,17 @@ schedule. The following describes a possible future deployment only.
   and a signed close-minus-native difference. Never use one to fill the other.
 - This is a single verified import with a fixed date range. Daily refresh
   scheduling or a change in the catalog requires separate work.
+
+## 2026-12-30 — Schedule paired daily refreshes
+
+- Use the existing daytime Airflow scheduler at 15:15 UTC (08:15 fixed
+  UTC−07). Derive the previous completed UTC date from the interval end.
+  First scheduled end is Dec 30 2026 at 15:15 UTC. Never extend EC2 hours.
+- Continue to aggregate OpenSkin historical hours as the primary daily
+  candles. Do not substitute the listing asks collected by the hourly
+  pilot. Fetch independent native daily arrays for the same catalog and
+  dates. Revisit three dates per run, widening to catch up within the visible
+  30-date window. Persist daily summaries, coverage and batch identity.
+- Freeze exact variant names for retries and serialize provider imports
+  separately from live ETL. Honor the shared rate-limit pause. Publish both
+  windows in one transaction. Keep old snapshots available for audit.

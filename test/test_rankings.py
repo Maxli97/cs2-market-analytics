@@ -19,7 +19,9 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(result, [{"market_hash_name": "A"}])
         sql, params = self.tools._query.call_args.args
         self.assertEqual(sql.count("%s"), len(params))
-        self.assertTrue(sql.endswith("LIMIT %s"))
+        self.assertEqual(sql.count("LIMIT %s"), 1)
+        if kind in ("cheapest", "spread"):
+            self.assertTrue(sql.endswith("LIMIT %s"))
         return sql, params
 
     def test_live_uses_latest_eligible_variant_and_filters_after_finding_minimum(self):
@@ -62,8 +64,20 @@ class RankingTests(unittest.TestCase):
                     self.assertIn("100 * (end_price - start_price) / start_price", sql)
                     self.assertIn(f"ORDER BY change_pct {order}, market_hash_name, market_code", sql)
                     for forbidden in ("provider_daily", "market_prices", "COALESCE", "jsonb_each",
-                                      "generate_series", "MATERIALIZED"):
+                                      "generate_series"):
                         self.assertNotIn(forbidden, sql)
+                    before, after = sql.split("LIMIT %s")
+                    self.assertIn("ranked AS MATERIALIZED", before)
+                    self.assertNotIn("lineage", before)
+                    self.assertIn("JOIN LATERAL", after)
+                    self.assertIn("d.market_hash_name = r.market_hash_name", after)
+                    self.assertIn("d.market_code = r.market_code", after)
+                    self.assertIn("d.revision = r.revision", after)
+                    self.assertIn("LIMIT 1", after)
+                    for index, field in enumerate(("request_id", "wire_sha256")):
+                        self.assertIn(f"src.lineage = '{{}}'::jsonb THEN r.{field}", after)
+                        self.assertIn(f"to_char(r.start_date, 'YYYY-MM-DD') ->> {index} END AS start_{field}", after)
+                    self.assertTrue(after.endswith(f"ORDER BY r.change_pct {order}, r.market_hash_name, r.market_code"))
         _, params = self.query("gainers")
         self.assertEqual(params[:2], (7, list(MARKETS)))
 
@@ -78,6 +92,7 @@ class RankingTests(unittest.TestCase):
         }
         tools.candle_daily.return_value = [dict(**lineage, first_day=first, last_day=last, samples=bars)]
         row = dict(**lineage, market_hash_name="A", start_date=first, end_date=last,
+                   start_request_id="r", start_wire_sha256="w",
                    start_price=Decimal("2"), end_price=Decimal("3"), change_usd=Decimal("1"),
                    change_pct=Decimal("50"), start_valid_hours=1, start_hours=3,
                    end_valid_hours=23, end_hours=24)
@@ -87,9 +102,17 @@ class RankingTests(unittest.TestCase):
         self.assertFalse(_check_history(tools, {**row, "revision": 1}))
         for edit in ({"start_date": first + timedelta(days=1)}, {"end_price": Decimal("5")},
                      {"start_hours": 1}, {"end_valid_hours": 24}, {"change_pct": Decimal("40")},
-                     {"daily_sha256": "other"}):
+                     {"daily_sha256": "other"}, {"start_request_id": "stale"}, {"start_wire_sha256": "stale"}):
             with self.subTest(edit=edit), self.assertRaises(AssertionError):
                 _check_history(tools, {**row, **edit})
+        received = lineage["received_at"].isoformat()
+        tools.candle_daily.return_value[0]["lineage"] = {
+            first.isoformat(): ["earlier", "old-wire", received, "old-digest"],
+            last.isoformat(): ["r", "w", received, "d"],
+        }
+        with self.assertRaises(AssertionError):
+            _check_history(tools, row)
+        self.assertTrue(_check_history(tools, dict(row, start_request_id="earlier", start_wire_sha256="old-wire")))
 
     def test_search_terms_bind_as_literal_substrings_across_both_sources(self):
         term = r"AK\%_'; SELECT 1 --"
