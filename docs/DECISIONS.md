@@ -250,3 +250,15 @@ schedule. The following describes a possible future deployment only.
 - At most five price rules per active tab, checked on refresh and every
   five minutes. Store only 50 session events. External delivery, persistent
   watchlists and overnight checks are outside this private release.
+
+## 2026-12-29 — Keep daily summaries from the one-off hourly backfill
+
+- For this separate backfill, process the public OpenSkin hourly responses
+  in memory. Retain only UTC daily OHLC, positive price sums and means,
+  returned and valid hour counts, coverage and batch provenance. The source
+  digest identifies the response at receipt. Without the hourly body, later
+  audits can verify retained summaries but cannot rederive every price.
+- Keep this artifact independent of the OpenSkin native daily revision and
+  the pilot's own observed asks. Do not fill missing days from other series.
+  This choice does not change the AWS retention policy, S3 archive, alert
+  settings or live collection schedule. No new AWS resources are required.

@@ -1,5 +1,39 @@
 # V1 operations and acceptance
 
+## Independent daily summaries from historical hours
+
+For an approved one-off import, use the existing validated catalog directory
+and a separate, ignored local output directory. Fix both inclusive UTC dates
+at the start of the run. Use the same arguments to resume. A new window or
+correction needs a new directory. Run a single writer per output directory.
+
+```text
+python -B -m src.hourly_sample CATALOG FIRST LAST SAMPLE_DIR
+python -B -m src.hourly_daily CATALOG FIRST LAST RUN_DIR --seed SAMPLE_DIR
+python -B -m src.audit_hourly_daily CATALOG FIRST LAST RUN_DIR --by-date
+python -B -m src.export_hourly_daily CATALOG FIRST LAST RUN_DIR OUTPUT.zip
+```
+
+The optional default sample takes the first 500 variants in SHA-256 name
+order so the full run can reuse it as page zero. Skip both the sample and
+`--seed` when no sample is needed. Each request covers one market, up to
+500 variants and at most 30 closed dates. Requests are serial, separated by
+at least two seconds after each network response. HTTP 429 stops the run
+and records a pause for operator review. Do not bypass a rate-limit pause.
+An interruption after receipt but before daily commit may require a refetch.
+
+Only positive provider prices contribute to daily open, high, low, close,
+sum and mean. The first and last valid UTC hour determine open and close.
+Sparse days remain sparse. Nonpositive-only days carry counts and no price.
+For a longer mean divide summed price totals by summed valid hour counts.
+The native daily snapshot and the project's observed listing asks have
+different definitions. This tool does not modify either one.
+
+The final audit rechecks catalog membership, request identity, file hashes,
+receipt times, daily counting and price consistency for all markets. It
+cannot replay a discarded hourly response. The ZIP export repeats the audit
+and checks the archive CRCs. Keep all data files outside Git.
+
 ## Provider daily snapshots
 
 The [OpenSkin v1 pricing API](https://openskin.dev/) and the saved OpenAPI

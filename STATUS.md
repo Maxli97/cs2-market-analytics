@@ -1,6 +1,6 @@
 # Project Status
 
-Last verified: 2026-12-29 (UTC).
+Last verified: 2026-12-30 (UTC).
 
 ## Current phase
 
@@ -17,6 +17,42 @@ fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuild
 them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
+
+### Independent daily summaries from hourly history, 2026-12-30 UTC
+
+- The one-off local import queried 47,004 exact catalog names across five
+  markets for 2026-11-29 through 2026-12-28 inclusive. The date range was
+  fixed before UTC midnight. All 475 batches succeeded, including the
+  five reused sample batches and five final four-name requests. Receipts
+  span Dec 29 23:48:52 to Dec 30 00:32:11 UTC.
+- The [collector](src/hourly_daily.py) validated hourly response scope,
+  item sets and UTC buckets in memory. It retained independent daily OHLC,
+  counts, price sums, means and batch provenance. No hourly bodies were
+  written. No AWS infrastructure, production tables, serving views, model
+  calls or existing retention settings were changed.
+- The [audit](src/audit_hourly_daily.py) verified 95 pages, 475 file digests,
+  request identities, 235,020 unique market/item series, daily counts and
+  monetary consistency. This verifies saved summaries, without replaying
+  discarded hourly responses. 34,115 variants had at least one valid price,
+  including 14,140 with at least one valid day in each of the five markets.
+
+| Market | Returned hours | Positive hours | Daily rows | Days with a positive price |
+|---|---:|---:|---:|---:|
+| Steam | 3,000,077 | 3,000,077 | 499,698 | 499,698 |
+| Skinport | 168,542 | 168,542 | 96,624 | 96,624 |
+| BUFF163 | 17,699,859 | 17,185,279 | 775,545 | 757,162 |
+| YouPin | 17,623,541 | 17,110,770 | 772,218 | 753,302 |
+| CSFloat | 19,791,339 | 19,791,339 | 865,823 | 865,823 |
+| **Total** | **58,283,358** | **57,256,007** | **3,009,908** | **2,972,609** |
+
+- No Skinport hours on Dec 21 or Steam hours on Dec 28. The hourly-derived
+  Steam series has 134,507 more item-day rows in total than the prior native
+  daily revision. The two measures remain separate. No gaps were filled.
+- Compressed responses totalled 191,156,756 bytes. Compressed day files
+  totalled 54,397,842 bytes. The [export](src/export_hourly_daily.py)
+  produced a 41,002,506-byte ZIP. Verified CRCs, market row counts, catalog
+  and daily coverage, and receipt totals. Data and archives remain outside Git.
+- All 266 offline tests passed. See the [import procedure](docs/V1_OPERATIONS.md).
 
 ### V2 private release, 2026-12-29
 
