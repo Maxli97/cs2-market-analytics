@@ -46,6 +46,13 @@ them. Existing committed code and historical raw files were retained.
   30-day BUFF163 series showed 18 up and 12 down candles and 24 MA7 points.
   Explicit point colors were verified in the browser so a solitary MA30
   point also matches the legend. Hover values matched the installed reader.
+- The color and tooltip update `301f0d9` passed the nine host chart tests
+  and Streamlit interactions in both the candidate and installed directories.
+  The deployed file digest matched, 281 offline tests passed, and the
+  dashboard and scheduler were active. The user's desktop tunnel was
+  disconnected. Browser rendering was verified separately from the host
+  Streamlit session. The primary snapshot ends Dec 28 UTC, with no new
+  recurring job or change to overnight collection.
 
 ### Independent daily summaries from hourly history, 2026-12-30 UTC
 
