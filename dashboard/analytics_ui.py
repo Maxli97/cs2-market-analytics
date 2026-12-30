@@ -45,7 +45,7 @@ def _plot(points, t):
     }, use_container_width=True)
 
 
-def render_trends(tools, selected, provider_rows, lang, t):
+def render_trends(tools, selected, provider_rows, lang, t, candle_rows):
     st.subheader(t("价格趋势", "Price trends"))
     first, second, third = st.columns([2, 1, 1])
     sources = {"candles": t("主日线 · 小时价格汇总", "Primary · Hourly rollup"),
@@ -61,7 +61,7 @@ def render_trends(tools, selected, provider_rows, lang, t):
     today = datetime.now(timezone.utc).date()
     try:
         if primary:
-            points = candle_trends(tools.candle_daily(selected), days, as_of=today)
+            points = candle_trends(candle_rows, days, as_of=today)
         else:
             raw = provider_rows if provider else tools.trend_observations(selected, days, today)
             points = daily_trends(raw, source, days, as_of=today)

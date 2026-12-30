@@ -299,3 +299,17 @@ schedule. The following describes a possible future deployment only.
   explanation based on the retrieved passages. Neither SQL rows nor prices
   are included. Keep the citation checks and reject unsupported statements
   about availability of SQL results. Never retry on a rejected explanation.
+
+## 2026-12-30 — V3 paired-horizon experiments
+
+- Deliver direct next-close and seventh-day estimates from the verified
+  30-date candle window. Use chronological, matched-date MAE and RMSE
+  against a last-close baseline. Label the current-revision replay and
+  overlapping targets. Withhold estimates when data or evaluation support
+  is insufficient. See [V3 methodology](V3.md).
+- Retrieve both daily sources from one restricted PostgreSQL statement.
+  Keep native volume distinct from price coverage. Use only same-market,
+  fresh, positive and uncrossed quotes for liquidity comparisons. The
+  anomaly screen is limited to 50 candidate moves per market.
+- No new infrastructure, model API calls, scheduled retraining, persistence
+  of experimental predictions, trading or automatic anomaly notifications.

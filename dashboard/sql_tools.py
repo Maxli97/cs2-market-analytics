@@ -14,7 +14,7 @@ SEARCH = """SELECT market_hash_name FROM core.dim_item
 WHERE market_hash_name ILIKE %s ESCAPE '\\' ORDER BY market_hash_name LIMIT %s"""
 MATCH_NAMES = """SELECT market_hash_name FROM core.dim_item
 WHERE market_hash_name = ANY(%s::text[]) LIMIT 50"""
-LATEST = """SELECT market_hash_name, market_code, ask, bid, currency, ask_state, usable_ask,
+LATEST = """SELECT market_hash_name, market_code, ask, bid, bid_state, currency, ask_state, usable_ask,
 freshness_status, observed_at, source_updated_at, batch_id, checked_at, eligible_until,
 source_freshness_seconds, observation_freshness_seconds, present_in_latest_batch, trusted_receipt
 FROM marts.market_prices WHERE market_hash_name = %s ORDER BY market_code LIMIT 5"""
@@ -41,6 +41,12 @@ WHERE market_hash_name=%s ORDER BY market_code LIMIT 5"""
 CANDLES = """SELECT market_hash_name,market_code,first_day,last_day,revision,request_id,
 wire_sha256,daily_sha256,received_at,samples,lineage FROM marts.candle_daily
 WHERE market_hash_name=%s ORDER BY market_code LIMIT 5"""
+# One statement prevents an hourly-derived close and its volume cross-check
+# from coming from different publications during the daily atomic swap.
+DAILY_PAIR = f"""SELECT 'candles' AS series_kind, c.* FROM ({CANDLES}) c
+UNION ALL SELECT 'native', market_hash_name,market_code,first_day,last_day,revision,request_id,
+wire_sha256,NULL::text,received_at,samples,lineage FROM ({PROVIDER}) p
+ORDER BY market_code,series_kind LIMIT 10"""
 HEALTH = """SELECT (SELECT count(*) FROM core.dim_item) AS item_count,
 (SELECT count(*) FROM ops.ingestion_batch WHERE status = 'published') AS published_batches,
 (SELECT max(observed_at) FROM ops.ingestion_batch WHERE status = 'published') AS last_observed_at"""
@@ -225,6 +231,21 @@ class ReadOnlyTools:
     def candle_daily(self, name):
         self._name(name)
         return self._query(CANDLES, (name,))
+
+    def daily_pair(self, name):
+        self._name(name)
+        candles, native = [], []
+        for record in self._query(DAILY_PAIR, (name, name)):
+            row = record.copy()
+            kind = row.pop("series_kind")
+            if kind == "candles":
+                candles.append(row)
+            elif kind == "native":
+                row.pop("daily_sha256", None)
+                native.append(row)
+            else:
+                raise ValueError("Unknown series")
+        return candles, native
 
     def trend_observations(self, name, days, as_of):
         """Use one shared UTC boundary for the chart and its warm-up data."""

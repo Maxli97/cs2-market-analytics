@@ -79,7 +79,7 @@ def check_queries():
 def check_interactions():
     app = AppTest.from_file(str(ROOT / "dashboard/app.py"), default_timeout=40).run()
     assert not app.exception and not app.warning
-    assert len(app.tabs) == 6
+    assert len(app.tabs) == 7
     assert app.selectbox(key="trend_source").value == "candles"
     assert app.radio(key="candle_mode").value == "ohlc"
     assert any("收盘减原生（USD）" in frame.value.columns for frame in app.dataframe)

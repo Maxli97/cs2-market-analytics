@@ -106,6 +106,10 @@ checkpoints and both 30-day windows. See [acceptance evidence](../STATUS.md).
 | Dashboard Integration | Predictions, anomalies and model performance | 4 |
 | **V3 total** | | **38** |
 
+The [V3 methodology and benchmark](V3.md) describe the two direct forecast
+horizons, baseline, robust change flags, and volume and spread screens.
+Live acceptance is tracked in [STATUS.md](../STATUS.md).
+
 **Total planned effort: 158 hours** (84 + 36 + 38), not recorded time spent.
 
 ## Monitoring acceptance targets

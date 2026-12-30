@@ -9,6 +9,7 @@ from dashboard.access import active, ai_access
 from dashboard.analytics_ui import render_rankings, render_trends
 from dashboard.display import display_rows, error_label, market_label, status_label, timestamp, tool_label
 from dashboard.item_names import item_label, search_items
+from dashboard.insights_ui import render_insights
 from dashboard.project_ai import ProjectAI
 from dashboard.rankings import compare_markets
 from dashboard.research import answer, daily_table, explanation_topic, provider_table, inference_error, spread_summary
@@ -134,8 +135,8 @@ with st.sidebar:
 eyebrow = t("CS2 市场行情 · OpenSkin", "CS2 MARKET DATA · OpenSkin")
 st.markdown(f'<div class="eyebrow">{eyebrow}</div>', unsafe_allow_html=True)
 st.title(t("CS2 跨市场价格查询", "The market, in perspective."))
-hero = t("比较同一商品在五个市场的报价，查看历史变化、来源更新时间和采集批次。",
-         "Compare CS2 listings across five markets and explore historical prices, source times and collection batches.")
+hero = t("比较五个市场的报价和买卖价差，查看日 K 线、异常变动与价格预测回测。",
+         "Compare quotes across five markets and inspect candles, liquidity, unusual moves and forecast errors.")
 st.markdown(f'<div class="hero-note">{hero}</div>', unsafe_allow_html=True)
 
 try:
@@ -202,8 +203,9 @@ except Exception:
     st.info(t("商品信息已加载，报价暂不可用。请稍后刷新。", "Item details are available. Refresh later for quotes."))
     stop_item_view()
 
-market_tab, trend_tab, rank_tab, history_tab, assistant_tab, watch_tab = st.tabs([
+market_tab, trend_tab, rank_tab, insight_tab, history_tab, assistant_tab, watch_tab = st.tabs([
     t("市场概览", "Market overview"), t("K 线与趋势", "Candles & trends"), t("市场排行", "Rankings"),
+    t("预测与分析", "Forecasts & analysis"),
     t("历史价格", "Observation history"), t("研究助手", "Research assistant"), t("价格提醒", "Price alerts")])
 with market_tab:
     st.subheader(selected_label)
@@ -260,7 +262,7 @@ with market_tab:
         show_table(price_evidence(rows))
         st.caption(t("金额保留数据库中的原始精度，未换汇或扣除手续费。", "Amounts retain database precision, without FX conversion or fee adjustments."))
 
-series = []
+primary, series = [], []
 with history_tab:
     st.subheader(t("每小时卖价", "Hourly observations"))
     st.caption(t("图中展示大于零的美元挂单价，包括已过期和时效未知的报价。挂牌价格可能与实际成交价不同。",
@@ -305,7 +307,7 @@ with history_tab:
     st.caption(t("显示 OpenSkin 最近一次完整导入的数据，不受上方时间范围影响。历史日线与实时挂单价分开展示，缺失日期留空。",
                  "This completed import has its own date range. OpenSkin daily prices are separate from live asks. Missing dates stay empty."))
     try:
-        series = read_tool("provider_daily", selected)
+        primary, series = read_tool("daily_pair", selected)
         if series:
             revision = series[0]
             st.caption(t(f"版本 {revision['revision']} · {revision['first_day']} 至 {revision['last_day']} UTC",
@@ -314,10 +316,13 @@ with history_tab:
         else:
             st.info(t("已导入的 OpenSkin 日线中暂无此商品。", "No completed provider snapshot covers this item."))
     except Exception:
-        st.warning(t("OpenSkin 历史日线暂不可用。", "OpenSkin daily history is unavailable."))
+        st.warning(t("主日线及原生日线暂不可用。", "Primary and native history are unavailable."))
 
 with trend_tab:
-    render_trends(tools, selected, series, lang, t)
+    render_trends(tools, selected, series, lang, t, primary)
+
+with insight_tab:
+    render_insights(selected, rows, primary, series, tools, lang, t)
 
 with rank_tab:
     render_rankings(tools, lang, t)

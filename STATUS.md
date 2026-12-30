@@ -8,7 +8,7 @@ V1 pilot functional acceptance passed on 2026-12-29. The AWS trial remains
 active on its original schedule. Three overnight cycles, the full provider
 import, opt-in OpenAI answers with citations, AI session controls and
 the host alarm email path passed. Bedrock remains disabled. The private V2
-release passed functional acceptance on the same host. V3 has not started.
+release passed functional acceptance on the same host. V3 is in acceptance.
 See [operational follow-up](#operational-follow-up) for
 the limits of this acceptance.
 
@@ -17,6 +17,19 @@ fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuild
 them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
+
+### V3 candidate, 2026-12-30 UTC
+
+- Added the [forecast and analysis panel](docs/V3.md) with independent
+  one- and seven-day ridge models, chronological replay, MAE/RMSE and
+  persistence comparisons. Activity, anomaly and spread screens use
+  existing data and the restricted SQL reader.
+- A fixed 500-variant archive benchmark favored persistence over the
+  price-only model. Model MAE was lower for 53 of 868 eligible market/item
+  series at one day and 258 of 862 at seven days. Withhold unsupported
+  estimates. All 318 offline tests passed, including future perturbations,
+  calendar gaps, paired errors, zero MAD and unreported volume. Host
+  checks and deployment are pending.
 
 ### Live V2 research and price alert acceptance, 2026-12-30 UTC
 
@@ -626,4 +639,4 @@ remain local and must not be uploaded to GitHub.
   for 31 days. The V1 pilot is authorized.
   Keep local dependencies unchanged. Install project dependencies only on AWS.
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for V2 scope and deferred V3 work.
+See [docs/ROADMAP.md](docs/ROADMAP.md) for V2 and V3 scope.
