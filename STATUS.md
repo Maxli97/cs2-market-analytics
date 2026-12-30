@@ -27,9 +27,13 @@ them. Existing committed code and historical raw files were retained.
 - A fixed 500-variant archive benchmark favored persistence over the
   price-only model. Model MAE was lower for 53 of 868 eligible market/item
   series at one day and 258 of 862 at seven days. Withhold unsupported
-  estimates. All 318 offline tests passed, including future perturbations,
-  calendar gaps, paired errors, zero MAD and unreported volume. Host
-  checks and deployment are pending.
+  estimates. The initial candidate passed 318 offline tests, including
+  future perturbations, calendar gaps, paired errors, zero MAD and
+  unreported volume.
+- The first isolated host check found undocumented non-Steam daily counts.
+  V3 now excludes them from all activity and model inputs. The complete
+  seven-day Steam board was empty, so a separate single-date board was
+  added. All 319 offline tests passed. Host revalidation is pending.
 
 ### Live V2 research and price alert acceptance, 2026-12-30 UTC
 

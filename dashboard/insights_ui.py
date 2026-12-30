@@ -54,7 +54,7 @@ def _forecast_card(report, t):
                          f"Persistence {_number(current['origin_close'])} USD · {current['train_count']} training pairs"))
             st.caption(t("使用收益率、波动率和日成交量", "Uses returns, volatility and daily volume")
                        if current["uses_volume"] else
-                       t("使用收益率和波动率，缺少完整成交量", "Uses returns and volatility. Volume incomplete."))
+                       t("使用收益率和波动率，未使用成交量", "Uses returns and volatility without volume."))
         if scores:
             model, base = scores["model_mae"], scores["baseline_mae"]
             verdict = (t("模型误差较低", "Lower model error") if model < base else
@@ -137,8 +137,9 @@ def _detail(row, kind, t):
                 t("日成交量", "Daily volume"): row.get("volume"),
                 t("成交量 / 前7日均量", "Volume / prior 7d mean"): _number(row["volume_ratio"]),
                 t("收盘价批次", "Close request"): row.get("request_id")}
-    if kind == "volume":
-        return {t("7 天成交量", "7-day volume"): int(row["volume"]),
+    if kind in ("volume", "volume7"):
+        label = t("7 天成交量", "7-day volume") if kind == "volume7" else t("当日成交量", "Daily volume")
+        return {label: int(row["volume"]),
                 t("活跃天数", "Active days"): row["active_days"], t("截至", "Through"): row["last_day"],
                 t("版本", "Revision"): row["revision"]}
     return {t("买价 USD", "Bid USD"): exact_amount(row["bid"]),
@@ -157,7 +158,8 @@ def _choose(names):
 
 def _screen(tools, kind, market, lang, t):
     descriptions = {
-        "volume": t("查看该市场 7 天成交量前 20", "Top 20 by seven-day volume"),
+        "volume": t("查看 Steam 单日成交量前 20", "Top 20 by daily Steam volume"),
+        "volume7": t("查看 Steam 7 天成交量前 20", "Top 20 by seven-day Steam volume"),
         "spreads": t("查看该市场相对买卖差最小的 20 件商品", "20 narrowest percentage spreads"),
         "moves": t("在该市场涨跌幅绝对值前 50 中检测异常", "Check the 50 largest absolute moves"),
     }
@@ -169,7 +171,11 @@ def _screen(tools, kind, market, lang, t):
         st.warning(t("筛选未完成，请稍后重试。", "The screen could not finish. Try again later."))
         return
     if not rows:
-        st.info(t("本次筛选未找到符合条件的商品。", "No qualifying items in this screen."))
+        if kind == "volume7":
+            st.info(t("本期没有连续报告 7 天且合计大于零的商品。可查看单日榜。",
+                      "No item has seven reported dates with positive total volume. Try the daily board."))
+        else:
+            st.info(t("本次筛选未找到符合条件的商品。", "No qualifying items in this screen."))
         return
     names = [r["market_hash_name"] for r in rows]
     labels = [item_label(name, lang) for name in names]
@@ -230,33 +236,37 @@ def _liquidity(item, quotes, markets, tools, market, lang, t):
                  "价差较小不能保证交易速度、深度或成交。",
                  "Uses eligible USD quotes from the same market and batch. Divide ask minus bid by the midpoint. "
                  "A narrow spread does not establish depth or execution speed."))
-    st.markdown(t("#### 近 7 个日历日的成交活跃度", "#### Activity over the last seven calendar days"))
+    st.markdown(t("#### Steam · 近 7 个日历日的成交活跃度", "#### Steam · Activity over the last seven dates"))
     _table([{t("市场", "Market"): market_label(p["market_code"], lang),
              t("有报告天数", "Reported days"): p["reported_days"],
              t("有成交天数", "Active days"): p["active_days"],
              t("已报成交量合计", "Reported units"): p["volume"],
-             t("已报日期日均量", "Mean on reported days"): _number(p["volume_mean"])} for p in rows])
-    st.caption(t("仅统计原生日线的当日成交量。未报告与零成交分开，滚动 24 小时交易量不相加。报告天数不足 7 天的合计仅覆盖部分日期。",
-                 "Only native per-day volume counts. A missing report differs from zero trades. Rolling 24-hour volume "
-                 "is excluded. Totals with fewer than seven reports are partial."))
-    stats = next(p for p in rows if p["market_code"] == market)
+             t("已报日期日均量", "Mean on reported days"): _number(p["volume_mean"])}
+            for p in rows if p["market_code"] == "steam"])
+    st.caption(t("仅 Steam 原生日线的 volume 有明确的成交量定义。其余市场保留来源字段，暂不作为成交量。"
+                 "未报告与零成交分开，滚动 24 小时量不相加。报告不足 7 天时合计只覆盖已有日期。",
+                 "Only Steam has documented traded units. Other volume fields are preserved but excluded. "
+                 "Missing is distinct from zero. Rolling 24-hour volume is excluded. Totals can be partial."))
+    stats = next(p for p in rows if p["market_code"] == "steam")
     n, r = stats["paired_days"], stats["association"]
     if r is None:
-        st.caption(t(f"所选市场近 30 天有 {n} 天同时具备成交量和日涨跌幅。至少要有 10 对且两组数值均有变化，才计算相关性。",
-                     f"{n} paired dates in the selected market over 30 days. Correlation needs at least 10 pairs and variation in both series."))
+        st.caption(t(f"Steam 近 30 天有 {n} 天同时具备成交量和日涨跌幅。至少要有 10 对且两组数值均有变化，才计算相关性。",
+                     f"{n} paired Steam dates over 30 days. Correlation needs at least 10 pairs and variation in both series."))
     else:
-        st.caption(t(f"所选市场近 30 天的日成交量与当日涨跌幅绝对值的相关系数为 {r:+.2f}（{n} 天）。相关性不能说明因果关系。",
-                     f"Volume vs absolute daily change over 30 days in this market · Pearson r = {r:+.2f} ({n} paired days). "
+        st.caption(t(f"Steam 近 30 天的日成交量与当日涨跌幅绝对值的相关系数为 {r:+.2f}（{n} 天）。相关性不能说明因果关系。",
+                     f"Steam volume vs absolute daily change over 30 days · Pearson r = {r:+.2f} ({n} paired days). "
                      "This association does not establish causality."))
     st.divider()
-    st.markdown(t("**同市场其他商品**", "**Other items in the selected market**"))
-    view = st.radio(t("比较依据", "Criterion"), ["spreads", "volume"], horizontal=True,
-                    format_func=lambda k: t("相对买卖差", "Relative spread") if k == "spreads"
-                    else t("完整 7 天成交量", "Seven reported days"), key="v3_criterion")
+    st.markdown(t("**跨商品比较**", "**Compare items**"))
+    labels = {"spreads": market_label(market, lang) + t(" 相对买卖差", " relative spread"),
+              "volume": t("Steam 单日成交量", "Steam daily volume"),
+              "volume7": t("Steam 完整 7 天成交量", "Steam seven-day volume")}
+    view = st.radio(t("比较依据", "Criterion"), list(labels), horizontal=True,
+                    format_func=labels.get, key="v3_criterion")
     if view == "spreads" and market == "skinport":
         st.info(t("此来源不提供买价。", "This source does not provide a bid."))
     else:
-        _screen(tools, view, market, lang, t)
+        _screen(tools, view, market if view == "spreads" else "steam", lang, t)
 
 
 def render_insights(item, quotes, candles, native, tools, lang, t):

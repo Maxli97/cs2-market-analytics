@@ -35,7 +35,7 @@ _COLUMNS = {
     "last_observed_at": ("最后采集时间（UTC）", "Last collected (UTC)"),
     "utc_date": ("日期（UTC）", "Date (UTC)"),
     "provider_price_usd": ("OpenSkin 历史价格（USD）", "OpenSkin historical price (USD)"),
-    "volume": ("当日交易量", "Daily volume"),
+    "volume": ("来源 volume（仅 Steam 确认为成交量）", "Source volume (traded units on Steam only)"),
     "volume_24h": ("滚动 24 小时交易量", "Rolling 24h volume"),
     "item_label": ("商品", "Item"),
     "rank": ("排名", "Rank"),

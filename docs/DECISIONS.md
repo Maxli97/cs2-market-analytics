@@ -313,3 +313,7 @@ schedule. The following describes a possible future deployment only.
   anomaly screen is limited to 50 candidate moves per market.
 - No new infrastructure, model API calls, scheduled retraining, persistence
   of experimental predictions, trading or automatic anomaly notifications.
+- The [OpenSkin HistoryPoint schema](https://openskin.dev/openapi.json)
+  and actual non-Steam counts disagree. Preserve all source fields but use
+  only Steam per-day volume as traded units. Keep the single-date board
+  separate from the seven-date board. Never fill gaps to generate a rank.

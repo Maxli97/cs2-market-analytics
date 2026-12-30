@@ -57,7 +57,8 @@ def check_reader():
     assert all(tested.values()), "Expected a fresh active series for both horizons"
     print("PASS matched dates, USD scores, qualified forecasts", tested, flush=True)
 
-    for kind, market in (("spreads", "csfloat"), ("volume", "steam"), ("moves", "buff")):
+    for kind, market in (("spreads", "csfloat"), ("volume", "steam"), ("volume7", "steam"),
+                         ("moves", "buff"), ("moves", "steam")):
         start = perf_counter()
         rows = screen(tools, kind, market)
         elapsed = perf_counter()-start
@@ -71,14 +72,15 @@ def check_reader():
                 assert 0 < row["bid"] <= row["ask"]
                 ratio = 200 * (row["ask"] - row["bid"]) / (row["ask"] + row["bid"])
                 assert abs(row["relative_pct"] - ratio) < Decimal("1e-10")
-        if kind == "volume":
+        if kind in ("volume", "volume7"):
+            days = 7 if kind == "volume7" else 1
             units = [r["volume"] for r in rows]
             assert units == sorted(units, reverse=True)
             for row in rows[:2]:
                 raw = next(r for r in tools.provider_daily(row["market_hash_name"]) if r["market_code"] == market)
                 volumes = [v[1] for day, v in raw["samples"].items()
-                           if 0 <= (row["last_day"] - datetime.fromisoformat(day).date()).days < 7]
-                assert len(volumes) == 7 and sum(volumes) == row["volume"]
+                           if 0 <= (row["last_day"] - datetime.fromisoformat(day).date()).days < days]
+                assert len(volumes) == days and sum(volumes) == row["volume"]
         if kind == "moves":
             for row in rows[:2]:
                 name = row["market_hash_name"]
@@ -109,11 +111,15 @@ def check_ui():
     healthy()
     app.radio(key="v3_view").set_value("liquidity").run()
     app.selectbox(key="v3_market").select("steam").run()
+    app.radio(key="v3_criterion").set_value("volume7").run()
+    app.button(key="v3_screen_volume7").click().run()
+    healthy()
     app.radio(key="v3_criterion").set_value("volume").run()
     app.button(key="v3_screen_volume").click().run()
     healthy()
     if any(widget.key == "v3_pick" for widget in app.selectbox):
-        name = next(frame.value for frame in app.dataframe if "7 天成交量" in frame.value.columns)["原名"].iloc[0]
+        name = next(frame.value for frame in app.dataframe if "当日成交量" in frame.value.columns and
+                    "原名" in frame.value.columns)["原名"].iloc[0]
         app.selectbox(key="v3_pick").select(0).run()
         assert app.selectbox(key="item_variant").value == name
     app.radio(key="ui_language").set_value("English").run()

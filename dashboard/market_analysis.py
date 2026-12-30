@@ -30,7 +30,10 @@ def panel(item, candles, native, today):
         if any(candles[0][k] != native[0][k] for k in keys):
             raise ValueError("Daily sources do not have a common publication")
         for row in daily_trends(native, "provider", 30, as_of=today):
-            volumes[row["market_code"], row["price_date"]] = row
+            # The API describes traded units only for Steam. Other markets
+            # can return undocumented counts, which stay in the raw view.
+            if row["market_code"] == "steam":
+                volumes[row["market_code"], row["price_date"]] = row
     markets = defaultdict(list)
     for bar in bars:
         market, day = bar["market_code"], bar["price_date"]
@@ -61,6 +64,8 @@ def validate_series(points):
                 or (close is not None and (type(close) is not Decimal or not close.is_finite() or close <= 0))):
             raise ValueError("Invalid close or hourly coverage")
         volume = p.get("volume")
+        if volume is not None and p["market_code"] != "steam":
+            raise ValueError("Unverified volume source")
         if volume is not None and (type(volume) is not int or volume < 0):
             raise ValueError("Invalid daily volume")
 

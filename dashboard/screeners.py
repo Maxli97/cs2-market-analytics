@@ -36,6 +36,14 @@ WHERE p.market_code=%s AND p.last_day < (statement_timestamp() AT TIME ZONE 'UTC
   AND v.reported_days=7 AND v.volume>0
 ORDER BY v.volume DESC,p.market_hash_name LIMIT 20"""
 
+_LAST_VOLUME = """WITH reported AS (
+    SELECT market_hash_name,market_code,revision,last_day,1 AS active_days,1 AS reported_days,
+           (samples->to_char(last_day,'YYYY-MM-DD')->>1)::bigint AS volume
+    FROM marts.provider_daily
+    WHERE market_code=%s AND last_day < (statement_timestamp() AT TIME ZONE 'UTC')::date
+)
+SELECT * FROM reported WHERE volume>0 ORDER BY volume DESC,market_hash_name LIMIT 20"""
+
 # Only the largest one-day moves are candidates. The robust test runs after
 # limiting the candidate set. The screen makes no claim about untested items.
 _MOVES = """WITH candidates AS MATERIALIZED (
@@ -56,7 +64,7 @@ SELECT c.*,v.samples AS native_samples,v.request_id AS native_request,
        v.wire_sha256 AS native_hash,v.received_at AS native_receipt
 FROM candidates c LEFT JOIN LATERAL (
     SELECT samples,request_id,wire_sha256,received_at FROM marts.provider_daily p
-    WHERE p.market_hash_name=c.market_hash_name AND p.market_code=c.market_code
+    WHERE c.market_code='steam' AND p.market_hash_name=c.market_hash_name AND p.market_code=c.market_code
       AND p.revision=c.revision AND p.first_day=c.first_day AND p.last_day=c.last_day
     LIMIT 1
 ) v ON true
@@ -64,14 +72,16 @@ ORDER BY c.magnitude DESC,c.market_hash_name LIMIT 50"""
 
 
 def screen(tools, kind, market):
-    if market not in MARKETS or kind not in ("spreads", "volume", "moves"):
+    if market not in MARKETS or kind not in ("spreads", "volume", "volume7", "moves"):
         raise ValueError("Unknown market or screen")
     if kind == "spreads":
         if market == "skinport":
             raise ValueError("Skinport bids are not supplied")
         return tools._query(_SPREADS, (market,))
-    if kind == "volume":
-        return tools._query(_ACTIVITY, (market,))
+    if kind in ("volume", "volume7"):
+        if market != "steam":
+            raise ValueError("Only Steam volume is verified")
+        return tools._query(_ACTIVITY if kind == "volume7" else _LAST_VOLUME, (market,))
 
     today = datetime.now(timezone.utc).date()
     results = []

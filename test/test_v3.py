@@ -168,6 +168,16 @@ class MarketTests(TestCase):
             day["volume"] = 0
         self.assertIsNone(liquidity(NAME, [], {"steam": p})[0]["association"])
 
+    def test_unverified_non_steam_volume_never_enters_models_or_ranks(self):
+        c, n = series_fixture([8] * 30, [123456] * 30)
+        c[0]["market_code"] = n[0]["market_code"] = "buff"
+        history = panel(NAME, c, n, TODAY)["buff"]
+        self.assertTrue(all(p["volume"] is None for p in history))
+        self.assertFalse(forecast(history, 1, TODAY)["current"]["uses_volume"])
+        for kind in ("volume", "volume7"):
+            with self.assertRaises(ValueError):
+                screen(Mock(), kind, "buff")
+
     def test_anomaly_requires_previous_window_and_ignores_future(self):
         p = points([100] * 28 + [105, 200], [10] * 28 + [20, 10])
         out = anomalies(p)
@@ -210,7 +220,7 @@ class MarketTests(TestCase):
     def test_screens_parameterize_one_market_and_bound_output(self):
         tools = Mock()
         tools._query.return_value = []
-        for kind, bound in (("spreads",20), ("moves",50), ("volume",20)):
+        for kind, bound in (("spreads",20), ("moves",50), ("volume",20), ("volume7",20)):
             screen(tools, kind, "steam")
             sql, params = tools._query.call_args.args
             self.assertEqual(params, ("steam",))
@@ -219,7 +229,7 @@ class MarketTests(TestCase):
         for kind, market in (("spreads", "skinport"), ("sql","steam"), ("volume", "x' OR true")):
             with self.assertRaises(ValueError):
                 screen(tools, kind, market)
-        self.assertEqual(tools._query.call_count, 3)
+        self.assertEqual(tools._query.call_count, 4)
 
     def test_backtest_graph_splits_across_missing_targets(self):
         p = points([5] * 30)

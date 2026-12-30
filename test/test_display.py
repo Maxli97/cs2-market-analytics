@@ -77,13 +77,13 @@ class DisplayTests(unittest.TestCase):
         first, gap = display_rows(rows, "zh")
         self.assertTrue(first.keys().isdisjoint(rows[0]))
         self.assertEqual(first["OpenSkin 历史价格（USD）"], "0.00")
-        self.assertEqual(first["当日交易量"], 0)
+        self.assertEqual(first["来源 volume（仅 Steam 确认为成交量）"], 0)
         self.assertEqual(first["滚动 24 小时交易量"], 5)
         self.assertEqual(first["请求编号"], "unknown")
         self.assertIn("a" * 64, first.values())
         self.assertEqual(first["接收时间（UTC）"], self.utc)
         self.assertEqual(gap["OpenSkin 历史价格（USD）"], "—")
-        self.assertIsNone(gap["当日交易量"])
+        self.assertIsNone(gap["来源 volume（仅 Steam 确认为成交量）"])
 
     def test_all_known_status_and_route_labels_have_translations(self):
         for status in ("fresh", "unknown", "unverified_observation", "absent_latest_batch",
