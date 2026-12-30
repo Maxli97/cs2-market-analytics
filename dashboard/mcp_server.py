@@ -6,6 +6,7 @@ import json
 import sys
 
 from dashboard.rankings import compare_markets, rankings
+from dashboard.candles import candle_trends
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 from dashboard.trends import daily_trends
 from src.openskin_bulk import MARKETS
@@ -29,11 +30,11 @@ TOOLS = [
           item=_ITEM),
     _tool("compare_markets", "USD listing spread across eligible markets. Null if fewer than two.",
           item=_ITEM),
-    _tool("daily_trends", "One market. Completed UTC observed asks or one provider revision. Gaps are null.",
+    _tool("daily_trends", "Primary closing candles, native provider cross-check or observed asks. Gaps are null.",
           item=_ITEM, market={"type": "string", "enum": list(MARKETS)},
-          source={"type": "string", "enum": ["observed", "provider"]},
+          source={"type": "string", "enum": ["candles", "observed", "provider"]},
           days={"type": "integer", "minimum": 1, "maximum": 30}),
-    _tool("rankings", "Eligible live cheapest or spread, or 7-day provider gainers or losers.",
+    _tool("rankings", "Eligible live cheapest or spread, or 7-day closing price gainers or losers.",
           kind={"type": "string", "enum": ["cheapest", "spread", "gainers", "losers"]},
           limit={"type": "integer", "minimum": 1, "maximum": 10}),
 ]
@@ -68,9 +69,12 @@ def _read(tools, name, args):
         return compare_markets(tools.latest_prices(item))
     today = datetime.now(timezone.utc).date()
     source, days = args["source"], args["days"]
-    rows = (tools.provider_daily(item) if source == "provider"
-            else tools.trend_observations(item, days, today))
-    points = daily_trends(rows, source, days, as_of=today)
+    if source == "candles":
+        points = candle_trends(tools.candle_daily(item), days, as_of=today)
+    else:
+        rows = (tools.provider_daily(item) if source == "provider"
+                else tools.trend_observations(item, days, today))
+        points = daily_trends(rows, source, days, as_of=today)
     return [point for point in points if point["market_code"] == args["market"]]
 
 

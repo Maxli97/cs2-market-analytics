@@ -7,6 +7,7 @@ import re
 from dashboard.assistant import comparison_answer, price_evidence, retrieve_docs
 from dashboard.bedrock import InvalidResponse, failure_reason, require_model, runtime_client
 from dashboard.budget import BudgetUnavailable
+from dashboard.candles import candle_trends, compare_daily
 from dashboard.project_ai import ProjectAIError
 from dashboard.rankings import compare_markets
 from dashboard.sql_tools import exact_amount
@@ -16,8 +17,8 @@ from dashboard.trends import daily_trends
 TOOLS = {
     "latest_prices": "Latest observations and freshness for the selected item",
     "daily_prices": "Daily observed asks, minimum, maximum, mean and sample coverage",
-    "provider_daily": "Imported OpenSkin historical daily buckets",
-    "price_trends": "Most recent OpenSkin snapshot day, 1/7-day changes, moving averages and volatility",
+    "provider_daily": "Native OpenSkin daily prices for cross-checks only",
+    "price_trends": "Primary daily candles, latest close, 1/7-day changes, moving averages and volatility",
     "observed_trends": "Same trends through yesterday using our own collected daily mean asks",
     "market_spread": "Highest and lowest eligible observed asks and cross-market spread",
 }
@@ -35,29 +36,37 @@ def analytic_table(rows):
 
 
 def trend_table(points):
-    fields = ("market_code", "price_date", "price", "change_1d_pct", "change_7d_pct",
+    fields = ("market_code", "price_date", "open", "high", "low", "close", "valid", "hours",
+              "mean", "native_price", "close_minus_native", "price", "change_1d_pct", "change_7d_pct",
               "ma7", "ma30", "volatility_7d_pct", "raw_price", "revision", "request_id",
-              "received_at", "wire_sha256", "valid_sample_count", "observed_sample_count",
+              "received_at", "wire_sha256", "daily_sha256", "native_revision",
+              "valid_sample_count", "observed_sample_count",
               "first_observed_at", "last_observed_at")
-    return analytic_table([{k: p[k] for k in fields if k in p and (
+    return analytic_table([{k: p[k] for k in fields if k in p
+             and not ("close" in p and k in {"price", "raw_price"}) and (
         not k.endswith("_sample_count") or p[k] is not None)} for p in points])
 
 
 def _trend_answer(tools, selected, source, lang):
     today = datetime.now(timezone.utc).date()
-    provider = source == "provider"
-    raw = tools.provider_daily(selected) if provider else tools.trend_observations(selected, 1, today)
-    points = daily_trends(raw, source, 1, as_of=today)
+    primary = source == "candles"
+    if primary:
+        points = candle_trends(tools.candle_daily(selected), 1, as_of=today)
+        if points:
+            points = compare_daily(points, tools.provider_daily(selected))
+    else:
+        raw = tools.trend_observations(selected, 1, today)
+        points = daily_trends(raw, source, 1, as_of=today)
     if not points:
         return "", []
     day = points[0]["price_date"]
     changes = sum(p["change_7d_pct"] is not None for p in points)
     if lang == "zh":
-        title = "OpenSkin 历史日线" if provider else "每日采集均价"
+        title = "小时汇总日线（按收盘价计算）" if primary else "每日采集均价"
         message = (f"{title}截至 {day} UTC，有 {changes} 个市场可计算 7 日涨跌幅。"
                    "均价需连续 7 或 30 天，波动率需连续 7 个日收益率。缺少数据的指标留空。")
     else:
-        title = "OpenSkin daily history" if provider else "Daily observed asks"
+        title = "Daily closes from hourly history" if primary else "Daily observed asks"
         message = (f"{title} through {day} UTC. {changes} markets have a 7-day change. "
                    "Averages need 7 or 30 consecutive days and volatility needs 7 consecutive daily returns.")
     return message, trend_table(points)
@@ -94,13 +103,19 @@ def provider_table(rows):
 def local_route(question):
     if re.search(r"spread|price gap|价差|差价|相差多少", question, re.I):
         return "market_spread"
+    if re.search(r"原生日线|原生日价|native daily", question, re.I):
+        return "provider_daily"
+    if re.search(r"k\s*线|收盘|开盘|蜡烛图|candlestick|ohlc|daily close|主日线", question, re.I):
+        return "price_trends"
     if re.search(r"trend|volatility|moving average|\bma\s*(7|30)\b|price change|"
                  r"趋势|波动|涨跌|涨幅|跌幅|移动均|均线|价格变化", question, re.I):
         if re.search(r"observed|collect|采集|观测|挂单|卖价", question, re.I):
             return "observed_trends"
         return "price_trends"
-    if re.search(r"provider|openskin history|openskin\s*历史|历史回填|供应商|日线", question, re.I):
+    if re.search(r"provider|openskin history|openskin\s*历史|历史回填|供应商", question, re.I):
         return "provider_daily"
+    if "日线" in question:
+        return "price_trends"
     if re.search(r"daily|average|mean|history|historical|日均|均价|历史|每日", question, re.I):
         return "daily_prices"
     return "latest_prices"
@@ -157,7 +172,7 @@ def answer(question, selected, days, tools, use_model=False, client=None, *, pro
             model_error = inference_error(exc)
             routing = "local fallback"
     if name in ("price_trends", "observed_trends"):
-        source = "provider" if name == "price_trends" else "observed"
+        source = "candles" if name == "price_trends" else "observed"
         message, rows = _trend_answer(tools, selected, source, lang)
     elif name == "daily_prices":
         rows = daily_table(tools.daily_prices(selected, days))

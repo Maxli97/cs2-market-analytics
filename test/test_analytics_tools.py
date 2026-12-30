@@ -42,10 +42,14 @@ class AnalyticsTools(TestCase):
     def test_model_selects_trend_without_arguments_and_never_supplies_numbers(self):
         tool = Mock(spec=ReadOnlyTools)
         start = date(2025, 1, 1)
-        tool.provider_daily.return_value = [dict(
-            market_code="buff", first_day=start, last_day=start + timedelta(days=7), revision=42,
-            request_id="snapshot", samples={(start + timedelta(days=i)).isoformat():
-                                            [str(i+1), None, None] for i in range(8)})]
+        daily = dict(market_code="buff", first_day=start, last_day=start + timedelta(days=7),
+                     revision=42, request_id="snapshot")
+        tool.candle_daily.return_value = [dict(
+            daily, daily_sha256="archive", samples={
+                (start + timedelta(days=i)).isoformat(): dict.fromkeys(
+                    ["open", "high", "low", "close", "mean", "sum"], str(i + 1)) | {"hours": 1, "valid": 1}
+                for i in range(8)})]
+        tool.provider_daily.return_value = [dict(daily, samples={"2025-01-08": ["6", None, None]})]
         model = ProjectAI()
         call = {"type": "function_call", "name": "price_trends", "arguments": "{}"}
         with patch.object(model, "_request", return_value=[call]) as request:
@@ -53,7 +57,10 @@ class AnalyticsTools(TestCase):
             self.assertEqual(request.call_count, 1)
             self.assertNotIn(ITEM, str(request.call_args))
         tool.provider_daily.assert_called_once_with(ITEM)
+        tool.candle_daily.assert_called_once_with(ITEM)
         row, = result["rows"]
+        self.assertEqual(row["close"], "8")
+        self.assertEqual(row["close_minus_native"], "2")
         self.assertEqual(row["price_date"], date(2025, 1, 8))
         self.assertEqual(row["change_7d_pct"], "700.00%")
         self.assertEqual(row["ma7"], "5")

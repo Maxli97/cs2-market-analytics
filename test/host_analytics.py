@@ -26,6 +26,7 @@ def check_mcp():
         return json.dumps(message) + "\n"
 
     calls = [("latest_prices", dict(item=ITEM)), ("compare_markets", dict(item=ITEM)),
+             ("daily_trends", dict(item=ITEM, source="candles", market="buff", days=30)),
              ("daily_trends", dict(item=ITEM, source="provider", market="buff", days=30)),
              ("daily_trends", dict(item=ITEM, source="observed", market="steam", days=7)),
              ("rankings", dict(kind="gainers", limit=3))]
@@ -37,20 +38,21 @@ def check_mcp():
     completed = subprocess.run([sys.executable, "-B", "-m", "dashboard.mcp_server"],
                                input=wire, text=True, capture_output=True, timeout=45, cwd=ROOT, check=True)
     responses = [json.loads(line) for line in completed.stdout.splitlines()]
-    assert [m["id"] for m in responses] == list(range(1, 9))
+    assert [m["id"] for m in responses] == list(range(1, len(wire.splitlines())))
     assert len(responses[2]["result"]["tools"]) == 4
     results = []
     for message in responses[3:]:
         result = message["result"]
         assert not result["isError"]
         results.append(json.loads(result["content"][0]["text"])["data"])
-    latest, spread, provider, observed, ranking = results
+    latest, spread, candles, provider, observed, ranking = results
+    assert len(candles) == 30 and any(p["close"] and p["valid"] for p in candles)
     assert len(latest) == 5 and all(r["market_hash_name"] == ITEM for r in latest)
     assert spread is None or spread["market_count"] >= 2
     assert len(provider) == 30 and any(p["price"] for p in provider)
     assert len(observed) == 7 and any(p["valid_sample_count"] for p in observed)
     assert len(ranking) == 3
-    print("PASS private MCP subprocess, four tools, both daily sources", flush=True)
+    print("PASS private MCP subprocess, four tools, three daily sources", flush=True)
 
 
 def check_queries():
@@ -78,6 +80,11 @@ def check_interactions():
     app = AppTest.from_file(str(ROOT / "dashboard/app.py"), default_timeout=40).run()
     assert not app.exception and not app.warning
     assert len(app.tabs) == 6
+    assert app.selectbox(key="trend_source").value == "candles"
+    assert app.radio(key="candle_mode").value == "ohlc"
+    assert any("收盘减原生（USD）" in frame.value.columns for frame in app.dataframe)
+    app.radio(key="candle_mode").set_value("line").run()
+    assert not app.exception and not app.warning
     app.selectbox(key="trend_source").select("observed").run()
     app.selectbox(key="trend_days_observed").select(365).run()
     assert not app.exception and not app.warning

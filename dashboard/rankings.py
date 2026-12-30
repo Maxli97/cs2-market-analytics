@@ -1,4 +1,4 @@
-"""Bounded rankings for observed asks and independent OpenSkin daily prices."""
+"""Bounded rankings for observed asks and daily closes derived from hourly history."""
 
 from decimal import Decimal
 import re
@@ -39,25 +39,32 @@ GROUP BY market_hash_name, batch_id, observed_at, checked_at, low_ask, high_ask
 HAVING count(DISTINCT market_code) >= 2
 ORDER BY {order}, market_hash_name LIMIT %s"""
 
-# The view exposes only the newest completed revision. The first element at
-# each UTC date key is a USD price. Missing endpoint keys produce SQL NULL.
+# Read only the two exact UTC bars in the latest completed candle revision.
+# Project each bar once without expanding the series or materializing its JSON.
 _HISTORY = """WITH periods AS (
-    SELECT market_hash_name, market_code, revision, request_id, wire_sha256, received_at,
-           samples, first_day, last_day - %s::integer AS start_date, last_day AS end_date
-    FROM marts.provider_daily
+    SELECT market_hash_name, market_code, revision, request_id, wire_sha256, daily_sha256,
+           received_at, samples, first_day, last_day - %s::integer AS start_date, last_day AS end_date
+    FROM marts.candle_daily
     WHERE market_code = ANY(%s::text[]) AND market_hash_name ILIKE %s ESCAPE '\\'
-), endpoints AS MATERIALIZED (
-    SELECT market_hash_name, market_code, revision, request_id, wire_sha256, received_at,
-           start_date, end_date,
-           (samples -> to_char(start_date, 'YYYY-MM-DD') ->> 0)::numeric AS start_price,
-           (samples -> to_char(end_date, 'YYYY-MM-DD') ->> 0)::numeric AS end_price
-    FROM periods WHERE start_date >= first_day
+), endpoints AS (
+    SELECT market_hash_name, market_code, revision, request_id, wire_sha256, daily_sha256,
+           received_at, start_date, end_date,
+           a.close AS start_price, a.valid AS start_valid_hours, a.hours AS start_hours,
+           b.close AS end_price, b.valid AS end_valid_hours, b.hours AS end_hours
+    FROM periods
+    CROSS JOIN LATERAL jsonb_to_record(samples -> to_char(start_date, 'YYYY-MM-DD'))
+        AS a(close numeric, valid integer, hours integer)
+    CROSS JOIN LATERAL jsonb_to_record(samples -> to_char(end_date, 'YYYY-MM-DD'))
+        AS b(close numeric, valid integer, hours integer)
+    WHERE start_date >= first_day AND end_date < (statement_timestamp() AT TIME ZONE 'UTC')::date
 )
 SELECT *, end_price - start_price AS change_usd,
        100 * (end_price - start_price) / start_price AS change_pct
 FROM endpoints
 WHERE start_price > 0 AND end_price > 0
   AND start_price < 'Infinity'::numeric AND end_price < 'Infinity'::numeric
+  AND start_valid_hours BETWEEN 1 AND start_hours AND start_hours <= 24
+  AND end_valid_hours BETWEEN 1 AND end_hours AND end_hours <= 24
   AND start_price >= %s AND end_price {direction} start_price
 ORDER BY change_pct {order}, market_hash_name, market_code LIMIT %s"""
 
@@ -70,10 +77,10 @@ _QUERIES = {
 
 
 def rankings(tools, kind, *, days=7, market=None, search="", min_price=0, limit=20):
-    """Rank by USD minimum, relative spread, or signed daily endpoint change.
+    """Rank by USD minimum, relative spread, or signed daily close-to-close change.
 
     The price floor applies to the lowest eligible ask or the starting daily
-    price. Filtering individual asks first could invent a higher minimum.
+    close. Filtering individual asks first could invent a higher minimum.
     """
     if not isinstance(kind, str) or kind not in _QUERIES:
         raise ValueError("Unknown ranking")

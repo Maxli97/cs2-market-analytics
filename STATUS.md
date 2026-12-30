@@ -18,6 +18,18 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Primary hourly-derived candles, 2026-12-30 UTC
+
+- The new [importer](src/load_candles.py) checks the pinned daily archive,
+  all pages, five market totals and stored coverage before publishing a
+  complete revision to [the serving view](warehouse/candles.sql).
+- The dashboard defaults to [candlesticks](dashboard/candle_chart.py).
+  Trends, rankings and research tools use closes. Native daily values are
+  separate cross-checks. Exact dates and hour counts stay visible.
+- 280 offline tests passed. The transfer archive contains 475 daily files
+  and 475 matching digests. The offline COPY simulation matched every
+  audited count. AWS publication and live acceptance are pending.
+
 ### Independent daily summaries from hourly history, 2026-12-30 UTC
 
 - The one-off local import queried 47,004 exact catalog names across five

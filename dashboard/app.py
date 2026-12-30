@@ -203,7 +203,7 @@ except Exception:
     stop_item_view()
 
 market_tab, trend_tab, rank_tab, history_tab, assistant_tab, watch_tab = st.tabs([
-    t("市场概览", "Market overview"), t("趋势分析", "Trends"), t("市场排行", "Rankings"),
+    t("市场概览", "Market overview"), t("K 线与趋势", "Candles & trends"), t("市场排行", "Rankings"),
     t("历史价格", "Observation history"), t("研究助手", "Research assistant"), t("价格提醒", "Price alerts")])
 with market_tab:
     st.subheader(selected_label)
@@ -301,7 +301,7 @@ with history_tab:
             st.info(t("这段时间暂无每日采集样本。", "No daily observations in this window."))
     except Exception:
         st.warning(t("每日统计暂不可用。", "Daily observation data is unavailable."))
-    st.subheader(t("OpenSkin 历史日线", "OpenSkin daily history"))
+    st.subheader(t("OpenSkin 原生日线 · 交叉验证", "OpenSkin native daily prices · Cross-check"))
     st.caption(t("显示 OpenSkin 最近一次完整导入的数据，不受上方时间范围影响。历史日线与实时挂单价分开展示，缺失日期留空。",
                  "This completed import has its own date range. OpenSkin daily prices are separate from live asks. Missing dates stay empty."))
     try:
@@ -329,8 +329,8 @@ with assistant_tab:
     st.subheader(t("查询与解读", "Answers with evidence"))
     st.caption(t("价格来自当前商品的只读 SQL 查询。项目文档用于解释数据结构和指标口径。",
                  "Read-only SQL provides price evidence for the selected item. Project documentation explains the schema and metrics."))
-    st.caption(t("试试问「跨市场价差是多少」「7 日波动率」或「采集均价趋势」。趋势默认使用 OpenSkin 历史日线。",
-                 "Try “cross-market spread”, “7-day volatility” or “observed ask trends”. Trends default to OpenSkin history."))
+    st.caption(t("试试问「K 线收盘价」「7 日波动率」或「采集均价趋势」。趋势默认使用小时汇总的收盘价。",
+                 "Try “candlestick close”, “7-day volatility” or “observed ask trends”. Trends default to hourly-derived closes."))
     state.setdefault("research_question", default_question)
     question = st.text_input(t("你的问题", "Research question"), key="research_question", max_chars=1000)
     st.caption(t("直接查询不消耗 AI 额度。只有使用项目 AI 时才需要授权。",

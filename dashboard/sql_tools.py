@@ -35,8 +35,11 @@ TREND_OBSERVATIONS = """SELECT price_date,market_code,observed_sample_count,vali
 missing_sample_count,invalid_sample_count,ask_sum,mean_observed_ask,first_observed_at,last_observed_at
 FROM marts.daily_prices WHERE market_hash_name=%s AND price_date >= %s AND price_date < %s
 ORDER BY price_date DESC,market_code LIMIT 1970"""
-PROVIDER = """SELECT market_code,first_day,last_day,revision,request_id,wire_sha256,
+PROVIDER = """SELECT market_hash_name,market_code,first_day,last_day,revision,request_id,wire_sha256,
 received_at,samples FROM marts.provider_daily
+WHERE market_hash_name=%s ORDER BY market_code LIMIT 5"""
+CANDLES = """SELECT market_hash_name,market_code,first_day,last_day,revision,request_id,
+wire_sha256,daily_sha256,received_at,samples FROM marts.candle_daily
 WHERE market_hash_name=%s ORDER BY market_code LIMIT 5"""
 HEALTH = """SELECT (SELECT count(*) FROM core.dim_item) AS item_count,
 (SELECT count(*) FROM ops.ingestion_batch WHERE status = 'published') AS published_batches,
@@ -218,6 +221,10 @@ class ReadOnlyTools:
     def provider_daily(self, name):
         self._name(name)
         return self._query(PROVIDER, (name,))
+
+    def candle_daily(self, name):
+        self._name(name)
+        return self._query(CANDLES, (name,))
 
     def trend_observations(self, name, days, as_of):
         """Use one shared UTC boundary for the chart and its warm-up data."""

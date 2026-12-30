@@ -23,8 +23,8 @@ All parameters below are required. `item` is the exact original
 | --- | --- | --- |
 | `latest_prices` | `item` | Up to five marketplace quotes including raw values, eligibility, timestamps and batch IDs. Use only eligible USD asks for comparisons. |
 | `compare_markets` | `item` | Eligible USD spread and tied markets. A null result means insufficient comparable evidence. |
-| `daily_trends` | `item`, `market`, `source`, `days` | One market, 1–30 calendar days. Choose `observed` for sample-weighted completed UTC ask days or `provider` for the latest completed snapshot. Gaps stay null. |
-| `rankings` | `kind`, `limit` | 1–10 rows. `cheapest` and `spread` use eligible live asks. `gainers` and `losers` use seven-day provider endpoints. |
+| `daily_trends` | `item`, `market`, `source`, `days` | One market, 1–30 days. Choose `candles` for the primary closing series, `provider` for native cross-checks or `observed` for daily observed asks. Gaps stay null. |
+| `rankings` | `kind`, `limit` | 1–10 rows. `cheapest` and `spread` use eligible live asks. `gainers` and `losers` use seven-day closing endpoints. |
 
 Read market codes and field limits from `tools/list`. A successful call
 returns one text block containing a JSON object with `arguments` and `data`.

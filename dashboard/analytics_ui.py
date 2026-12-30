@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
+from dashboard.candle_chart import candle_chart
+from dashboard.candles import candle_trends, compare_daily
 from dashboard.display import display_rows, market_label, timestamp
 from dashboard.item_names import item_label
 from dashboard.rankings import rankings
@@ -46,18 +48,23 @@ def _plot(points, t):
 def render_trends(tools, selected, provider_rows, lang, t):
     st.subheader(t("价格趋势", "Price trends"))
     first, second, third = st.columns([2, 1, 1])
-    sources = {"provider": t("OpenSkin 历史日线", "OpenSkin daily history"),
+    sources = {"candles": t("主日线 · 小时价格汇总", "Primary · Hourly rollup"),
+               "provider": t("原生日线 · 交叉验证", "Native daily · Cross-check"),
                "observed": t("每日采集均价", "Daily observed asks")}
     source = first.selectbox(t("数据来源", "Data source"), list(sources),
                              format_func=sources.get, key="trend_source")
-    provider = source == "provider"
+    primary = source == "candles"
+    provider = source != "observed"
     days = third.selectbox(t("趋势范围", "Trend window"), [7, 14, 30] if provider else [7, 14, 30, 90, 365],
                            index=2, key="trend_days_" + source,
                            format_func=lambda d: t(f"{d} 天", f"{d} days"))
     today = datetime.now(timezone.utc).date()
     try:
-        raw = provider_rows if provider else tools.trend_observations(selected, days, today)
-        points = daily_trends(raw, source, days, as_of=today)
+        if primary:
+            points = candle_trends(tools.candle_daily(selected), days, as_of=today)
+        else:
+            raw = provider_rows if provider else tools.trend_observations(selected, days, today)
+            points = daily_trends(raw, source, days, as_of=today)
     except Exception:
         st.warning(t("暂时无法核对趋势数据。请稍后刷新。", "Could not verify this series. Refresh later."))
         return
@@ -71,21 +78,55 @@ def render_trends(tools, selected, provider_rows, lang, t):
     market = second.selectbox(t("市场", "Market"), available, index=available.index(best),
                               key="trend_market", format_func=lambda m: market_label(m, lang))
     series = [p for p in points if p["market_code"] == market]
+    if primary:
+        try:
+            series = compare_daily(series, provider_rows)
+        except ValueError:
+            st.warning(t("原生日线暂时无法核验，主日线仍可查看。",
+                         "Native comparison unavailable. The primary series remains available."))
+            series = compare_daily(series, [])
     end = series[-1]
     period = f"{series[0]['price_date']} – {end['price_date']} UTC"
     coverage = f"{counts[market]} / {len(series)}"
     source_label = (t(f"OpenSkin 导入版本 {end['revision']}", f"OpenSkin revision {end['revision']}")
                     if provider else t("截至昨日，按有效样本数加权", "Through yesterday, weighted by valid samples"))
+    if primary:
+        source_label = t(f"主日线版本 {end['revision']}　·　期末有效 {end['valid']} / 24 小时",
+                         f"Primary revision {end['revision']} · Final date {end['valid']} / 24 valid hours")
     st.caption(t(f"{period}　·　有效天数 {coverage}　·　{source_label}",
                  f"{period}　·　Valid dates {coverage}　·　{source_label}"))
     a, b, c, d = st.columns(4)
     price = end["price"]
     amount = exact_amount(price) if price is None or price < 1 else f"{price:,.4f}"
-    a.metric(t("期末日价（USD）", "End price (USD)"), amount)
+    a.metric(t("期末收盘价（USD）", "Final close (USD)") if primary else
+             t("期末日价（USD）", "End price (USD)"), amount)
     b.metric(t("1 日涨跌幅", "1-day change"), percentage(end["change_1d_pct"]))
     c.metric(t("7 日涨跌幅", "7-day change"), percentage(end["change_7d_pct"]))
     d.metric(t("7 日波动率", "7-day volatility"), percentage(end["volatility_7d_pct"]))
-    if counts[market]:
+    if primary and counts[market]:
+        chart_col, compare_col = st.columns([2, 1])
+        mode = chart_col.radio(t("图表", "Chart"), ["ohlc", "line"], horizontal=True, key="candle_mode",
+                               format_func=lambda x: t("日 K 线", "Candlesticks") if x == "ohlc"
+                               else t("收盘价折线", "Closing prices"))
+        if mode == "ohlc":
+            overlay = compare_col.toggle(t("叠加原生日价", "Overlay native prices"),
+                                         value=True, key="candle_native")
+            data, spec = candle_chart(series, lang, native=overlay)
+            legend = t("绿涨 · 红跌 · 灰平　｜　蓝线 7 日均价 · 紫线 30 日均价",
+                       "Green up · Red down · Gray flat  |  Blue 7-day MA · Purple 30-day MA")
+            if overlay:
+                legend += t("　｜　金色菱形为原生日价", "  |  Gold diamonds show native prices")
+            st.caption(legend)
+            st.vega_lite_chart(data, spec, width="stretch")
+        else:
+            _plot(series, t)
+        matched = sum(p["close_minus_native"] is not None for p in series)
+        st.caption(t(f"按 UTC 日取首末有效小时价为开收盘，涨跌幅和均线按收盘价计算。"
+                     f"有 {matched} 天可与同一市场的原生日价对照。两者定义可能不同，差额见下表。",
+                     f"Open and close use the first and last valid hourly price per UTC day. Changes and "
+                     f"averages use closes. {matched} dates have a same-market native comparison. "
+                     "Definitions may differ. See the table for differences."))
+    elif counts[market]:
         _plot(series, t)
     if end["price"] is None:
         st.info(t("期末当天没有正价，未用旧价格替代。可切换市场查看。",
@@ -119,9 +160,9 @@ def render_rankings(tools, lang, t):
                      "At least two eligible markets per item. Relative spread is the difference between "
                      "highest and lowest ask divided by the lowest ask, before fees."))
     else:
-        st.caption(t("按最近完整 OpenSkin 导入的期末日计算涨跌幅。同一商品和市场两端都须有正价，"
+        st.caption(t("按主日线的收盘价计算涨跌幅。同一商品和市场两端都须有正价，"
                      "没有期末数据的市场不会上榜。每个市场单独排名。",
-                     "Uses the end date of the latest complete OpenSkin revision. Both endpoint prices "
+                     "Uses closing prices from the latest complete hourly rollup. Both endpoint prices "
                      "must be positive. Each item and market pair ranks separately."))
     with st.form("rank_filters_" + kind):
         market, days = None, 7
@@ -164,7 +205,8 @@ def render_rankings(tools, lang, t):
                    "spread_pct", "market_count")
     else:
         st.caption(f"OpenSkin · {rows[0]['start_date']} – {rows[0]['end_date']} UTC")
-        columns = ("market_code", "change_pct", "start_price", "end_price", "change_usd")
+        columns = ("market_code", "change_pct", "start_price", "end_price", "change_usd",
+                   "start_valid_hours", "end_valid_hours")
     names = [row["market_hash_name"] for row in rows]
     items = [item_label(name, lang) for name in names]
     table = [{"rank": i + 1, "item_label": items[i], **{key: row[key] for key in columns}, **row}

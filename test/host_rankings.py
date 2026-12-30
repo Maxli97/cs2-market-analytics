@@ -1,6 +1,6 @@
 """Run python -m test.host_rankings with the restricted dashboard credentials."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from time import perf_counter
 
@@ -56,19 +56,23 @@ def _check_live(tools, row):
 
 
 def _check_history(tools, row):
-    snapshot = next(q for q in tools.provider_daily(row["market_hash_name"])
+    snapshot = next(q for q in tools.candle_daily(row["market_hash_name"])
                     if q["market_code"] == row["market_code"])
     if snapshot["revision"] != row["revision"]:
         return False
-    _require(all(row[key] == snapshot[key] for key in ("request_id", "wire_sha256", "received_at")),
-             "provider lineage")
+    _require(all(row[key] == snapshot[key] for key in
+                 ("request_id", "wire_sha256", "daily_sha256", "received_at")), "candle lineage")
     end = snapshot["last_day"]
     start = end - timedelta(days=7)
-    _require(row["start_date"] == start and row["end_date"] == end, "endpoint dates")
-    start_price = Decimal(snapshot["samples"][start.isoformat()][0])
-    end_price = Decimal(snapshot["samples"][end.isoformat()][0])
-    _require(row["start_price"] == start_price and row["end_price"] == end_price, "endpoint prices")
-    _check_prices(row, start_price, end_price, "change")
+    _require(snapshot["first_day"] <= start < end < datetime.now(timezone.utc).date(), "closed UTC dates")
+    for key, day in (("start", start), ("end", end)):
+        _require(row[key + "_date"] == day, "endpoint date")
+        bar = snapshot["samples"][day.isoformat()]
+        _require(1 <= bar["valid"] <= bar["hours"] <= 24, "invalid hour counts")
+        _require(row[key + "_valid_hours"] == bar["valid"] and row[key + "_hours"] == bar["hours"],
+                 "endpoint coverage")
+        _require(row[key + "_price"] == Decimal(bar["close"]), "endpoint close")
+    _check_prices(row, row["start_price"], row["end_price"], "change")
     return True
 
 
@@ -88,6 +92,10 @@ def _check_ranking(tools, kind):
             scores = [r["low_ask"] if kind == "cheapest" else -r["spread_pct"] for r in rows]
         else:
             _require(len({(r["revision"], r["end_date"]) for r in rows}) <= 1, "mixed snapshot")
+            _require(all(r["end_date"] - r["start_date"] == timedelta(days=7) for r in rows),
+                     "wrong date interval")
+            _require(all(1 <= r[k + "_valid_hours"] <= r[k + "_hours"] <= 24
+                         for r in rows for k in ("start", "end")), "invalid coverage")
             scores = [r["change_pct"] if kind == "losers" else -r["change_pct"] for r in rows]
             _require(all(score < 0 for score in scores), "wrong direction")
         ordering = list(zip(scores, keys))
@@ -98,7 +106,8 @@ def _check_ranking(tools, kind):
         raise AssertionError("evidence changed twice")
     plan = rankings(_PlanReader(), kind)[0]["QUERY PLAN"][0]["Plan"]
     names = sorted(set(_indexes(plan)))
-    print(f"PASS {kind} rows={len(rows)} seconds={elapsed:.3f} verified={min(2, len(rows))} "
+    dates = "" if live or not rows else f" start={rows[0]['start_date']} end={rows[0]['end_date']}"
+    print(f"PASS {kind}{dates} rows={len(rows)} seconds={elapsed:.3f} verified={min(2, len(rows))} "
           f"retries={attempt} index_scan={bool(names)} indexes={','.join(names) or '-'}", flush=True)
 
 

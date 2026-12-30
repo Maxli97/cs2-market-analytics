@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import unittest
 from unittest.mock import MagicMock, Mock
@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, Mock
 from dashboard.rankings import compare_markets, eligible_quotes, rankings
 from dashboard.sql_tools import ReadOnlyTools, ROLE_CHECK
 from src.openskin_bulk import MARKETS
+from test.host_rankings import _check_history
 
 
 class RankingTests(unittest.TestCase):
@@ -36,26 +37,59 @@ class RankingTests(unittest.TestCase):
                 self.assertIn("100 * (high_ask - low_ask) / low_ask", sql)
                 self.assertIn(f"ORDER BY {order}, market_hash_name LIMIT", sql)
                 self.assertNotIn("provider_daily", sql)
+                self.assertNotIn("candle_daily", sql)
 
-    def test_provider_uses_exact_dates_positive_prices_and_signed_direction(self):
+    def test_candles_use_exact_dates_positive_closes_coverage_and_signed_direction(self):
         for kind, sign, order in (("gainers", ">", "DESC"), ("losers", "<", "ASC")):
             for days in (1, 7, 14):
                 with self.subTest(kind=kind, days=days):
                     sql, params = self.query(kind, days=days, market="steam", min_price=2, limit=1)
                     self.assertEqual(params, (days, ["steam"], "%%", Decimal("2"), 1))
-                    self.assertIn("FROM marts.provider_daily", sql)
+                    self.assertIn("FROM marts.candle_daily", sql)
                     self.assertIn("last_day - %s::integer AS start_date, last_day AS end_date", sql)
                     self.assertIn("start_date >= first_day", sql)
-                    for key in ("start_date", "end_date"):
-                        self.assertIn(f"samples -> to_char({key}, 'YYYY-MM-DD') ->> 0", sql)
+                    self.assertIn("end_date < (statement_timestamp() AT TIME ZONE 'UTC')::date", sql)
+                    self.assertIn("wire_sha256, daily_sha256", sql)
+                    for key, alias in (("start", "a"), ("end", "b")):
+                        self.assertIn(f"jsonb_to_record(samples -> to_char({key}_date, 'YYYY-MM-DD'))", sql)
+                        self.assertIn(f"{alias}.close AS {key}_price", sql)
+                        self.assertIn(f"{alias}.valid AS {key}_valid_hours", sql)
+                        self.assertIn(f"{alias}.hours AS {key}_hours", sql)
+                        self.assertIn(f"{key}_valid_hours BETWEEN 1 AND {key}_hours AND {key}_hours <= 24", sql)
                     self.assertIn("start_price > 0 AND end_price > 0", sql)
+                    self.assertIn("start_price < 'Infinity'::numeric AND end_price < 'Infinity'::numeric", sql)
                     self.assertIn(f"start_price >= %s AND end_price {sign} start_price", sql)
                     self.assertIn("100 * (end_price - start_price) / start_price", sql)
                     self.assertIn(f"ORDER BY change_pct {order}, market_hash_name, market_code", sql)
-                    for forbidden in ("market_prices", "COALESCE", "jsonb_each", "generate_series"):
+                    for forbidden in ("provider_daily", "market_prices", "COALESCE", "jsonb_each",
+                                      "generate_series", "MATERIALIZED"):
                         self.assertNotIn(forbidden, sql)
         _, params = self.query("gainers")
         self.assertEqual(params[:2], (7, list(MARKETS)))
+
+    def test_host_verification_compares_hourly_closes_and_exact_coverage(self):
+        tools = Mock()
+        first, last = date(2020, 1, 1), date(2020, 1, 8)
+        lineage = dict(market_code="steam", revision=2, request_id="r", daily_sha256="d",
+                       wire_sha256="w", received_at=datetime(2020, 1, 9, tzinfo=timezone.utc))
+        bars = {
+            first.isoformat(): dict(open="2", close="2.00", valid=1, hours=3),
+            last.isoformat(): dict(open="5", close="3.00", valid=23, hours=24),
+        }
+        tools.candle_daily.return_value = [dict(**lineage, first_day=first, last_day=last, samples=bars)]
+        row = dict(**lineage, market_hash_name="A", start_date=first, end_date=last,
+                   start_price=Decimal("2"), end_price=Decimal("3"), change_usd=Decimal("1"),
+                   change_pct=Decimal("50"), start_valid_hours=1, start_hours=3,
+                   end_valid_hours=23, end_hours=24)
+        self.assertTrue(_check_history(tools, row))
+        tools.candle_daily.assert_called_once_with("A")
+        tools.provider_daily.assert_not_called()
+        self.assertFalse(_check_history(tools, {**row, "revision": 1}))
+        for edit in ({"start_date": first + timedelta(days=1)}, {"end_price": Decimal("5")},
+                     {"start_hours": 1}, {"end_valid_hours": 24}, {"change_pct": Decimal("40")},
+                     {"daily_sha256": "other"}):
+            with self.subTest(edit=edit), self.assertRaises(AssertionError):
+                _check_history(tools, {**row, **edit})
 
     def test_search_terms_bind_as_literal_substrings_across_both_sources(self):
         term = r"AK\%_'; SELECT 1 --"

@@ -2,7 +2,19 @@
 
 ## Price trends and moving averages
 
-Select one exact variant, market and source. OpenSkin daily history ends on
+The primary chart uses OHLC candles derived from OpenSkin hourly history.
+Open and close are the first and last positive hourly prices on each UTC
+date. High and low are the positive extremes. Each date has at most 24
+valid hours. Partial days remain visible with counts. A single valid hour
+produces a flat candle. No valid price means no candle.
+
+Use the close for changes, moving averages, volatility and historical rankings.
+Gold diamonds show independently imported native prices for the same exact
+variant, marketplace and UTC date. The table reports close minus native price
+in USD. A missing side leaves the difference blank. An observed difference
+does not establish a data error. The native value never replaces a close.
+
+Select one exact variant, market and source. OpenSkin native daily history ends on
 the last date of the newest complete import and can be older than yesterday.
 Observed daily means end on the previous UTC date. A closed date can still
 have partial coverage. Inspect valid and total observation counts. The two
@@ -36,7 +48,7 @@ while results are visible. Run the ranking again to refresh. Neither fees
 nor transaction feasibility are included.
 
 Gainers and losers compare positive prices at both endpoints for each
-item and market in the latest completed OpenSkin snapshot. The selected
+item and market using the latest completed hourly-derived closes. The selected
 interval is 1, 7 or 14 UTC days ending on the snapshot's last date. The
 minimum price filter applies to the start date. Unchanged pairs and markets
 missing an endpoint are excluded. A missing final day never falls back to a
@@ -54,6 +66,6 @@ records and all rules expire with the session. No email, trading, model call
 or background worker is involved.
 
 The research assistant uses the selected item. Ask for a cross-market spread,
-OpenSkin price trends or observed ask trends. SQL and deterministic arithmetic
+closing price trends, native prices or observed ask trends. SQL and deterministic arithmetic
 supply the numbers. Documentation explains the definitions. The private MCP
 subprocess exposes separately bounded read tools as described in [MCP.md](MCP.md).

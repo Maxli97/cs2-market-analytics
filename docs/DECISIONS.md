@@ -262,3 +262,15 @@ schedule. The following describes a possible future deployment only.
   the pilot's own observed asks. Do not fill missing days from other series.
   This choice does not change the AWS retention policy, S3 archive, alert
   settings or live collection schedule. No new AWS resources are required.
+
+## 2026-12-30 — Promote hourly-derived closes to primary daily prices
+
+- Publish the audited daily archive in a dedicated revision. Keep the native
+  daily revision and the project's observed asks intact. A matching manifest
+  reuses the verified import. Raw hourly responses are never reconstructed.
+- Candles, changes, averages, volatility and movement rankings use the last
+  valid hourly price on the exact UTC date. Keep partial bars and show valid
+  hours. Same-date native daily prices provide an optional visual comparison
+  and a signed close-minus-native difference. Never use one to fill the other.
+- This is a single verified import with a fixed date range. Daily refresh
+  scheduling or a change in the catalog requires separate work.
