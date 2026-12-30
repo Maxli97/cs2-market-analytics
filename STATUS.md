@@ -5,7 +5,7 @@ Last verified: 2026-12-30 (UTC).
 ## Current phase
 
 V1 pilot functional acceptance passed on 2026-12-29. The AWS trial remains
-active on its original schedule. Two overnight cycles, the full provider
+active on its original schedule. Three overnight cycles, the full provider
 import, opt-in OpenAI answers with citations, AI session controls and
 the host alarm email path passed. Bedrock remains disabled. The private V2
 release passed functional acceptance on the same host. V3 has not started.
@@ -17,6 +17,40 @@ fbceb27b3b2d6957fba814a1e2ea7c7e386d0399. The user explicitly authorized rebuild
 them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
+
+### First scheduled daily publication, checked 2026-12-30 19:23 UTC
+
+- Airflow started the scheduled job at 15:15:00 UTC. The OpenSkin history
+  endpoint returned HTTP 525 at 15:49:35. The second task attempt reused
+  636 saved requests, fetched the remaining 314 and published both series
+  at 16:19:10 UTC. No manual retry was needed. No rate-limit pause or DAG
+  import errors were present. The next scheduled run is Dec 31 at 15:15 UTC.
+- All 950 checkpoints passed a read-only repeat of the worker's validation.
+  Each market and interval had 95 distinct requests and response digests.
+  The catalog had no additions or removals. Both views exposed revision
+  1000005, Nov 30 through Dec 29 UTC, with 47,004 variants and 235,020
+  item-market series each. Every Dec 29 value and source reference matched
+  its saved daily checkpoint. This checks ingestion, not completeness of
+  the market's underlying hourly feed.
+- On Dec 29, 31,092 variants had at least one valid close. There were
+  100,237 positive closes and 100,225 positive native prices, with 100,225
+  matched item-market pairs. Twelve Steam closes lacked a positive native
+  counterpart. Only 249 candles had all 24 valid hourly prices. The maximum
+  valid hours per item were 18 for BUFF and YouPin, 19 for CSFloat, 14 for
+  Skinport and 24 for Steam. The three-date refresh also recovered 405
+  Steam item-day records for Dec 28. No prices were imputed.
+- The system journal ended the previous boot at 02:01 UTC and recorded
+  startup at 14:00 UTC. All twelve overnight S3 hourly slots contained a
+  nonempty payload and manifest. All 2,820,240 overnight rows were published
+  and tested by 14:09:31 UTC. The project's separate live collection had all
+  24 Dec 29 UTC slots. All 69 slots from Dec 27 22:00 through Dec 30 18:00
+  were unique, published and tested.
+- Private dashboard health and the scheduler were active. Host Streamlit,
+  local research, MCP and all four ranking checks passed under the restricted
+  reader. The top two results per board reconciled. Queries took 1.616–1.730 s.
+  The root filesystem reported 12% used and 81 GiB free. PostgreSQL reported
+  5,445 MiB for the project database, including 357 MiB for rolling series
+  and 15 MiB for their checkpoints.
 
 ### Paired daily refresh, 2026-12-30 UTC
 
@@ -37,9 +71,8 @@ them. Existing committed code and historical raw files were retained.
   the read checks, excluding API delays. A single item read took 0.008 s
   and a 20-row gainers query took 1.995 s. No trial rows remained.
 - Ten separate live API probes for five public variants returned the target
-  date on both endpoints in all five markets. The full scheduled refresh
-  has yet to execute. Both live series still end Dec 28 until the first
-  successful publication. Dashboard, MCP, research and ranking host checks
+  date on both endpoints in all five markets. Before activation both
+  live series ended Dec 28. Dashboard, MCP, research and ranking host checks
   passed. See the [operating procedure](docs/V1_OPERATIONS.md).
 
 ### Primary hourly-derived candles, 2026-12-30 UTC

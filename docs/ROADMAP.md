@@ -86,8 +86,9 @@ host checks in `test.host_rankings`, `test.host_analytics` and
 `test.host_dashboard`. Deployment evidence is tracked in [STATUS.md](../STATUS.md).
 
 The approved [paired daily refresh](V1_OPERATIONS.md#paired-rolling-daily-refresh)
-is enabled on the existing scheduler. Verify its first scheduled publication
-against the frozen catalog, both 30-day windows and the checkpoint counters.
+is enabled on the existing scheduler. Its first scheduled publication passed
+on Dec 30, 2026, including automatic resume, catalog reconciliation, all 950
+checkpoints and both 30-day windows. See [acceptance evidence](../STATUS.md).
 
 ## V3 — Liquidity & Forecasting
 
