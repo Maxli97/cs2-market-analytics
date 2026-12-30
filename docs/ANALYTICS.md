@@ -77,5 +77,7 @@ or background worker is involved.
 
 The research assistant uses the selected item. Ask for a cross-market spread,
 closing price trends, native prices or observed ask trends. SQL and deterministic arithmetic
-supply the numbers. Documentation explains the definitions. The private MCP
+supply the numbers. Single-horizon questions about changes, volatility and
+moving averages surface the requested values by market and flag gaps. The
+optional model describes the method without receiving SQL results. The private MCP
 subprocess exposes separately bounded read tools as described in [MCP.md](MCP.md).

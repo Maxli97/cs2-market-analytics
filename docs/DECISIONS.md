@@ -288,3 +288,14 @@ schedule. The following describes a possible future deployment only.
 - Freeze exact variant names for retries and serialize provider imports
   separately from live ETL. Honor the shared rate-limit pause. Publish both
   windows in one transaction. Keep old snapshots available for audit.
+
+## 2026-12-30 — Separate numerical answers from method explanations
+
+- The first live V2 check showed that a documentation-only model can
+  mistake the absence of prices in its context for an empty SQL result.
+  The application presents the selected statistics directly from verified
+  query rows. The requested column appears first after market and date.
+- For spread and trend tools the optional second call asks for a method
+  explanation based on the retrieved passages. Neither SQL rows nor prices
+  are included. Keep the citation checks and reject unsupported statements
+  about availability of SQL results. Never retry on a rejected explanation.

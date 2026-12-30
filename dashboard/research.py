@@ -8,6 +8,7 @@ from dashboard.assistant import comparison_answer, price_evidence, retrieve_docs
 from dashboard.bedrock import InvalidResponse, failure_reason, require_model, runtime_client
 from dashboard.budget import BudgetUnavailable
 from dashboard.candles import candle_trends, compare_daily
+from dashboard.display import market_label
 from dashboard.project_ai import ProjectAIError
 from dashboard.rankings import compare_markets
 from dashboard.sql_tools import exact_amount
@@ -48,7 +49,67 @@ def trend_table(points):
         not k.endswith("_sample_count") or p[k] is not None)} for p in points])
 
 
-def _trend_answer(tools, selected, source, lang):
+_TREND_METRICS = {
+    "change_1d_pct": ("1 日涨跌幅", "1-day change", "one-day percentage change"),
+    "change_7d_pct": ("7 日涨跌幅", "7-day change", "seven-day percentage change"),
+    "volatility_7d_pct": ("7 日波动率", "7-day volatility", "seven-day sample volatility"),
+    "ma7": ("7 日均价（USD）", "7-day MA (USD)", "seven-day moving average"),
+    "ma30": ("30 日均价（USD）", "30-day MA (USD)", "30-day moving average"),
+}
+
+
+def _focus(question):
+    """Select a displayed metric only. The model cannot set SQL parameters."""
+    text = question.casefold()
+    # A number in a weapon name (such as AK-47) is not a requested horizon.
+    periods = set(re.findall(r"(?<!\d)(\d+)\s*-?\s*(?:天|日|days?\b)", text))
+    periods.update(re.findall(r"\bma\s*(\d+)\b", text))
+    if re.search(r"波动|volatility", text):
+        return "volatility_7d_pct" if not periods or periods == {"7"} else None
+    if re.search(r"均价|均线|移动平均|moving average|\bma\s*(7|30)", text):
+        if periods == {"30"}:
+            return "ma30"
+        if periods == {"7"}:
+            return "ma7"
+    if re.search(r"涨|跌|变化|change|return", text):
+        if periods == {"1"} or re.search(r"24\s*(?:小时|hours)|昨日|yesterday", text):
+            return "change_1d_pct"
+        if periods == {"7"} or re.search(r"一周|week", text):
+            return "change_7d_pct"
+    return None
+
+
+def explanation_topic(question, tool):
+    """Ask for methodology, without giving the explainer prices or asking it for a quote."""
+    if tool in ("price_trends", "observed_trends"):
+        source = ("primary candle closes derived from hourly prices" if tool == "price_trends"
+                  else "the project's daily observed listing asks")
+        key = _focus(question)
+        metric = _TREND_METRICS[key][2] if key else "trend metrics"
+        return (f"Explain how {metric} is calculated for {source}, including the required dates "
+                "and the missing-data rule. Give the formula or definition only.")
+    if tool == "market_spread":
+        return ("Explain which markets qualify and how the lowest ask, absolute USD spread and "
+                "relative spread are determined. Give the eligibility rules and formulas only.")
+    return question
+
+
+def _trend_summary(points, key, title, day, lang):
+    label = _TREND_METRICS[key][0 if lang == "zh" else 1]
+    values = []
+    for point in points:
+        value = point[key]
+        if value is None:
+            shown = "数据不足" if lang == "zh" else "insufficient data"
+        elif key.endswith("_pct"):
+            shown = percentage(value)
+        else:
+            shown = f"{value:.4f}" if value >= 1 else exact_amount(value)
+        values.append(f"{market_label(point['market_code'], lang)} {shown}")
+    return f"{title} · {day} UTC · {label}\n\n" + "　·　".join(values)
+
+
+def _trend_answer(tools, selected, source, lang, question):
     today = datetime.now(timezone.utc).date()
     primary = source == "candles"
     if primary:
@@ -70,7 +131,14 @@ def _trend_answer(tools, selected, source, lang):
         title = "Daily closes from hourly history" if primary else "Daily observed asks"
         message = (f"{title} through {day} UTC. {changes} markets have a 7-day change. "
                    "Averages need 7 or 30 consecutive days and volatility needs 7 consecutive daily returns.")
-    return message, trend_table(points)
+    key = _focus(question)
+    rows = trend_table(points)
+    if key:
+        message = _trend_summary(points, key, title, day, lang)
+        # Keep the requested result visible even on narrow evidence tables.
+        rows = [{"market_code": r["market_code"], "price_date": r["price_date"], key: r[key], **r}
+                for r in rows]
+    return message, rows
 
 
 def spread_summary(spread, lang):
@@ -111,7 +179,7 @@ def local_route(question):
     if re.search(r"k\s*线|收盘|开盘|蜡烛图|candlestick|ohlc|daily close|主日线", question, re.I):
         return "price_trends"
     if re.search(r"trend|volatility|moving average|\bma\s*(7|30)\b|price change|"
-                 r"趋势|波动|涨跌|涨幅|跌幅|移动均|均线|价格变化", question, re.I):
+                 r"趋势|波动|涨跌|涨幅|跌幅|移动均|移动平均|均线|价格变化|涨了|跌了", question, re.I):
         if re.search(r"observed|collect|采集|观测|挂单|卖价", question, re.I):
             return "observed_trends"
         return "price_trends"
@@ -176,7 +244,7 @@ def answer(question, selected, days, tools, use_model=False, client=None, *, pro
             routing = "local fallback"
     if name in ("price_trends", "observed_trends"):
         source = "candles" if name == "price_trends" else "observed"
-        message, rows = _trend_answer(tools, selected, source, lang)
+        message, rows = _trend_answer(tools, selected, source, lang, question)
     elif name == "daily_prices":
         rows = daily_table(tools.daily_prices(selected, days))
         valid = sum(row["valid_sample_count"] for row in rows)

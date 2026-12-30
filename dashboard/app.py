@@ -11,7 +11,7 @@ from dashboard.display import display_rows, error_label, market_label, status_la
 from dashboard.item_names import item_label, search_items
 from dashboard.project_ai import ProjectAI
 from dashboard.rankings import compare_markets
-from dashboard.research import answer, daily_table, provider_table, inference_error, spread_summary
+from dashboard.research import answer, daily_table, explanation_topic, provider_table, inference_error, spread_summary
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 from dashboard.traffic import allow_rerun
 from dashboard.watch import render_watch
@@ -376,7 +376,8 @@ with assistant_tab:
         if use_model and not result["model_error"] and snippets:
             try:
                 with st.spinner(t("正在解读相关文档…", "Explaining retrieved documentation…")):
-                    explanation = project_ai.explain(question, snippets, lang=lang)
+                    topic = explanation_topic(question, result["tool"])
+                    explanation = project_ai.explain(topic, snippets, lang=lang)
                 st.markdown(t("**AI 文档解读**", "**AI documentation explanation**"))
                 st.text(explanation)
                 st.caption(t("AI 解读仅供参考，金额和报价状态以上方 SQL 查询结果为准。",

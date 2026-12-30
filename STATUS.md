@@ -18,6 +18,18 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Live V2 research and price alert acceptance, 2026-12-30 UTC
+
+- The initial browser test used the actual project model for four Chinese
+  questions, with eight budgeted requests. All four routed to the intended
+  tool and cited the retrieved guide. Independent arithmetic matched the
+  eligible spread, seven-day change, volatility and 30-day moving average.
+  Three explanations also claimed the price inputs were unavailable, despite
+  SQL displaying the results. The candidate makes the requested values
+  explicit and limits these explanations to calculation rules.
+- See [the regression checks](test/test_live_answer_contract.py). Host
+  verification and a real-time alert cycle are still in progress.
+
 ### First scheduled daily publication, checked 2026-12-30 19:23 UTC
 
 - Airflow started the scheduled job at 15:15:00 UTC. The OpenSkin history
