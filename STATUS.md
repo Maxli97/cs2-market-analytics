@@ -26,9 +26,26 @@ them. Existing committed code and historical raw files were retained.
 - The dashboard defaults to [candlesticks](dashboard/candle_chart.py).
   Trends, rankings and research tools use closes. Native daily values are
   separate cross-checks. Exact dates and hour counts stay visible.
-- 280 offline tests passed. The transfer archive contains 475 daily files
-  and 475 matching digests. The offline COPY simulation matched every
-  audited count. AWS publication and live acceptance are pending.
+- The private, encrypted S3 transfer archive contains 475 daily files and
+  475 matching digests. The host verified the entire file hash. A complete
+  isolated PostgreSQL transaction reconciled the data and rolled back.
+  The production load published revision 1. Replay reused the same revision.
+  All 235,020 series and 3,009,908 daily rows matched, including 2,972,609
+  days with valid prices. The native daily revision is still present.
+- The new tables and indexes used 149 MiB and 83 GiB of disk remained
+  available. The dashboard role could read the new view but could neither
+  update it nor read the backing table. The four ranking checks passed.
+  Gainers and losers took 0.953 s and 0.929 s respectively, including
+  connection setup. Both retained the existing five-second deadline.
+- Release `5018308` passed host acceptance. The isolated and installed
+  Streamlit checks exercised both chart modes, the comparison table, SQL
+  research tools and MCP. The restricted-role and session tests, scheduler,
+  private loopback listener and dashboard health checks passed. The host
+  continues to run on its previous schedule.
+- A standalone browser render of the same chart code against one verified
+  30-day BUFF163 series showed 18 up and 12 down candles and 24 MA7 points.
+  Explicit point colors were verified in the browser so a solitary MA30
+  point also matches the legend. Hover values matched the installed reader.
 
 ### Independent daily summaries from hourly history, 2026-12-30 UTC
 

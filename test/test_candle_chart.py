@@ -41,3 +41,12 @@ class ChartTests(TestCase):
         self.assertIn("marts.candle_daily", sql)
         self.assertIn("LIMIT 5", sql)
         self.assertEqual(params, (name,))
+
+    def test_single_thirty_day_average_keeps_its_legend_color(self):
+        daily = candle_trends([series([bar("10")] * 29 + [bar("11")])], 30, as_of=TODAY)
+        data, spec = candle_chart(daily, "zh", native=False)
+        self.assertEqual(sum(d["ma30"] is not None for d in data), 1)
+        self.assertEqual(data[-1]["ma30_text"], "10.0333")
+        self.assertEqual(data[-1]["close_text"], "11")
+        averages = [layer["mark"] for layer in spec["layer"] if layer["mark"]["type"] == "line"]
+        self.assertEqual([mark["point"]["fill"] for mark in averages], ["#66ADFF", "#BA98FF"])

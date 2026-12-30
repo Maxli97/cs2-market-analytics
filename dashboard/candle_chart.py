@@ -32,7 +32,12 @@ def candle_chart(series, lang, *, native=True):
         for key in labels:
             amount = p.get(key)
             record[key] = None if amount is None else float(amount)
-            record[key + "_text"] = exact_amount(amount)
+            # Keep exact OHLC and comparison evidence. Long repeating means
+            # otherwise obscure the candle on smaller screens.
+            if key in {"mean", "ma7", "ma30"} and amount is not None and abs(amount) >= 1:
+                record[key + "_text"] = f"{amount:.4f}"
+            else:
+                record[key + "_text"] = exact_amount(amount)
         data.append(record)
 
     def axis(field):
@@ -58,7 +63,8 @@ def candle_chart(series, lang, *, native=True):
     for key, stroke in (("ma7", "#66ADFF"), ("ma30", "#BA98FF")):
         layers.append({"transform": [{"filter": f"isValid(datum.{key})"}],
                        "mark": {"type": "line", "strokeWidth": 2, "color": stroke,
-                                "point": {"filled": True, "size": 20}},
+                                "point": {"filled": True, "fill": stroke, "opacity": 1,
+                                          "size": 24 if key == "ma7" else 54}},
                        "encoding": {"y": axis(key), "detail": {"field": "segment", "type": "nominal"},
                                     "order": {"field": "date", "type": "ordinal"}}})
     if native:
