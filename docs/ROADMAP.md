@@ -85,6 +85,10 @@ and the [private MCP tools](MCP.md). Run the offline suite and the restricted
 host checks in `test.host_rankings`, `test.host_analytics` and
 `test.host_dashboard`. Deployment evidence is tracked in [STATUS.md](../STATUS.md).
 
+The approved [paired daily refresh](V1_OPERATIONS.md#paired-rolling-daily-refresh)
+is enabled on the existing scheduler. Verify its first scheduled publication
+against the frozen catalog, both 30-day windows and the checkpoint counters.
+
 ## V3 — Liquidity & Forecasting
 
 | Component | Scope | Estimated hours |

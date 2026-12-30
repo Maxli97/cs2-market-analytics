@@ -25,8 +25,22 @@ them. Existing committed code and historical raw files were retained.
   and [read views](warehouse/rolling.sql). The first target is Dec 29 UTC.
   Both sources use the same frozen catalog and normally revisit three
   closed dates. The dashboard tracks per-date receipts and displayed lag.
-- All 299 offline tests passed. Host checks and scheduler activation are
-  pending. See the [operating procedure](docs/V1_OPERATIONS.md).
+- Release `413d784` was installed on the original daytime host. Its digest
+  matched the candidate. Airflow reported the DAG active and unpaused,
+  no import errors, and the first run due Dec 30 2026 at 15:15 UTC.
+  The interval template resolved to Dec 29. No new AWS infrastructure,
+  extended operating hours or paid model calls were needed.
+- All 299 offline tests and 28 targeted host tests passed. Real PostgreSQL
+  rollback checks covered paired publication, gaps, corrections, resume,
+  same-date replay and two successive 30-day windows. A simulated
+  47,004-variant run used 950 synthetic responses and took 66.87 s before
+  the read checks, excluding API delays. A single item read took 0.008 s
+  and a 20-row gainers query took 1.995 s. No trial rows remained.
+- Ten separate live API probes for five public variants returned the target
+  date on both endpoints in all five markets. The full scheduled refresh
+  has yet to execute. Both live series still end Dec 28 until the first
+  successful publication. Dashboard, MCP, research and ranking host checks
+  passed. See the [operating procedure](docs/V1_OPERATIONS.md).
 
 ### Primary hourly-derived candles, 2026-12-30 UTC
 
