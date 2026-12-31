@@ -8,7 +8,8 @@ py=/opt/cs2/venv/bin/python
 files=(src/risk_{calendar,journal,valve}.py dashboard/risk_{links,prices}.py
        dashboard/risk_weapons.json dashboard/{favorites,favorite_prices}.py src/risk_monitor.py
        dashboard/{favorite_ui,risk_ui,app}.py)
-units=(cs2-risk.service cs2-risk.timer cs2-dashboard.service)
+units=(cs2-risk.service cs2-risk.timer)
+dropin=/etc/systemd/system/cs2-dashboard.service.d/41-favorites.conf
 reader() {
   runuser -u cs2_dashboard -- env -i PATH=/opt/cs2/venv/bin:/usr/bin:/bin \
     HOME=/var/lib/cs2_dashboard PYTHONPATH="$PWD" PGHOST=/var/run/postgresql \
@@ -16,7 +17,7 @@ reader() {
     "$py" -B -u -m "$@"
 }
 manifest() {
-  sha256sum "${files[@]}" infra/host/cs2-risk.{service,timer} infra/host/cs2-dashboard.service test/host_risk.py
+  sha256sum "${files[@]}" infra/host/cs2-risk.{service,timer} infra/host/cs2-dashboard-risk.conf test/host_risk.py
 }
 health() {
   "$py" - <<'PY'
@@ -36,7 +37,11 @@ PY
 case ${1:-} in
   check)
     install -m 0640 -o root -g cs2_dashboard "$app/dashboard/catalog.zh.json" dashboard/
-    systemd-analyze verify infra/host/cs2-risk.service infra/host/cs2-risk.timer infra/host/cs2-dashboard.service
+    mkdir -p unit-check
+    install -m 0600 /etc/systemd/system/cs2-dashboard.service unit-check/
+    printf '\n' >> unit-check/cs2-dashboard.service
+    cat infra/host/cs2-dashboard-risk.conf >> unit-check/cs2-dashboard.service
+    systemd-analyze verify infra/host/cs2-risk.service infra/host/cs2-risk.timer unit-check/cs2-dashboard.service
     reader unittest discover -s test -p 'test_risk*.py'
     reader test.host_risk
     reader test.host_dashboard
@@ -46,9 +51,10 @@ case ${1:-} in
     ;;
   install)
     manifest | cmp - .risk-verified
-    # Protect any local dashboard unit overrides. Only the preferences directory is new.
-    sed '\|^ReadWritePaths=/var/lib/cs2-risk/preferences$|d' infra/host/cs2-dashboard.service |
-      cmp - <(sed '\|^ReadWritePaths=/var/lib/cs2-risk/preferences$|d' /etc/systemd/system/cs2-dashboard.service)
+    # Preserve the local dashboard unit and unrelated overrides.
+    [[ ! -e $dropin ]] || cmp infra/host/cs2-dashboard-risk.conf "$dropin"
+    existing=0
+    [[ ! -e $dropin ]] || existing=1
     timer_active=0
     systemctl is-active --quiet cs2-risk.timer && timer_active=1
     backup=$(mktemp -d /opt/cs2/risk-backup.XXXXXXXX)
@@ -71,6 +77,9 @@ case ${1:-} in
       for unit in "${units[@]}"; do
         [[ ! -e $backup/$unit ]] || cp -p "$backup/$unit" /etc/systemd/system/
       done
+      if [[ $existing == 0 && -f $dropin ]] && cmp -s infra/host/cs2-dashboard-risk.conf "$dropin"; then
+        mv "$dropin" "$backup/new-41-favorites.conf"
+      fi
       systemctl daemon-reload
       systemctl restart cs2-dashboard
       if [[ $timer_active == 1 ]]; then systemctl start cs2-risk.timer; fi
@@ -84,7 +93,8 @@ case ${1:-} in
       mv -f "$app/$file.v4" "$app/$file"
       cmp "$file" "$app/$file"
     done
-    install -m 0644 infra/host/cs2-risk.{service,timer} infra/host/cs2-dashboard.service /etc/systemd/system/
+    install -m 0644 infra/host/cs2-risk.{service,timer} /etc/systemd/system/
+    install -D -m 0644 infra/host/cs2-dashboard-risk.conf "$dropin"
     systemctl daemon-reload
     systemctl start cs2-risk.service
     (cd "$app" && reader src.risk_monitor --verify)

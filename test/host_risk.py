@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from dashboard.risk_links import examples, item_tags
 from dashboard.favorite_prices import scan_favorites
-from dashboard.favorites import list_rules
+from dashboard.favorites import list_rules, save_rule
 from src import risk_journal
 from dashboard.risk_prices import _asks, _closes
 from dashboard.sql_tools import ReadOnlyTools
@@ -54,11 +54,11 @@ def check():
             assert abs((float(row["current"]) / float(row["previous"]) - 1) * 100 - row["change_pct"]) < 1e-7
         print("PASS V4 sources, market checks, cohort samples and percentage reconciliation", flush=True)
         assert doc["journal"] == "ok"
-        check_favorites(tools, doc, now)
+        check_favorites(tools, doc)
         check_ui()
 
 
-def check_favorites(tools, doc, now):
+def check_favorites(tools, doc):
     # Only the isolated directory supports mutations in the acceptance suite.
     assert risk.ROOT.parent == Path(gettempdir()) and risk.ROOT.name.startswith("tmp")
     names = [r["market_hash_name"] for r in tools._query(
@@ -70,6 +70,19 @@ def check_favorites(tools, doc, now):
     totals = [sum(r["window"] == w and r["status"] == "ok" for r in pairs) for w in ("6h", "24h")]
     assert all(totals)
     print("PASS watchlist SQL", totals, "of 500 per window", round(monotonic()-start, 3), "seconds", flush=True)
+    # Use a second temporary store so no real preference or UI fixture is altered.
+    candidate = next((r for r in pairs if r["status"] == "ok" and abs(r["change_pct"]) >= 1), None)
+    if candidate:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            save_rule(root, candidate["item"], window=candidate["window"], threshold=1)
+            now = datetime.now(timezone.utc)
+            for _ in range(2):
+                assert risk_journal.publish(root, tools, doc, now, risk.phase) == "ok"
+            count, entries = risk_journal.history(root, now.date(), "watch")
+            assert 1 <= count <= 2 and len({r["direction"] for r in entries}) == count
+            assert any(r["market"] == candidate["market"] for e in entries for r in e["rows"])
+            print("PASS real alert and same-batch replay", count, "direction groups", flush=True)
     script = Path(__file__).resolve().parents[1] / "dashboard" / "app.py"
 
     def browser():

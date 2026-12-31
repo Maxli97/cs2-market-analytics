@@ -29,7 +29,14 @@ them. Existing committed code and historical raw files were retained.
   a bilingual UTC digest. [User and operating notes](docs/V4.md).
 - All 392 offline tests passed, including 27 new favorite, price, privacy
   and journal tests. Both updated host scripts passed shell syntax checks.
-  Real host coverage, private controls and deployment remain to be checked.
+  First isolated acceptance passed 55 targeted tests, both languages and
+  exact-variant persistence across sessions. The 100-variant comparison
+  took 0.093 seconds, with 396/500 six-hour and 398/500 24-hour usable pairs.
+  The install preflight caught an existing host-specific dashboard service
+  definition before any replacement. Use a dedicated preferences drop-in
+  and recheck the installed mount instead of replacing the unit.
+- Before the upgrade, the original V4 timer completed naturally at 21:14
+  and 22:14 UTC with all ten price screens. V4.1 installation pending.
 
 ### V4 phase one · private risk center release, 2026-12-31 UTC
 
