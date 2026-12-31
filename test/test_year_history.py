@@ -7,6 +7,7 @@ from unittest.mock import Mock
 from dashboard.forecast import compare_windows, forecast, reduction
 from dashboard.market_analysis import panel
 from dashboard.sql_tools import ReadOnlyTools
+from test.compare_year import Measures
 from dashboard.year_history import LABEL, FIRST, LAST, DAY, archive_index, extend_pair, frozen_pair
 from src.annual_history import windows
 from src.openskin_bulk import MARKETS
@@ -177,3 +178,21 @@ class YearHistoryTests(TestCase):
         self.assertEqual(reduction(Decimal("1"), Decimal("1.1")), Decimal("-10"))
         self.assertIsNone(reduction(Decimal(0), Decimal(0)))
         self.assertIsNone(reduction(Decimal(0), Decimal("3")))
+
+    def test_error_tail_uses_same_pairs_without_altering_totals(self):
+        from dashboard.forecast import score
+        def make(estimate):
+            return dict(actual=Decimal(10), estimate=Decimal(estimate),
+                        origin_close=Decimal(9), uses_volume=False)
+        short = [make(11), make(15), make(12)]
+        long = [make(10), make(20), make(11)]
+        aggregate = Measures()
+        fitted = {"train_count":10, "estimate":Decimal(11)}
+        aggregate.add({"short":dict(current=fitted, pairs=short, scores=score(short)),
+                       "long":dict(current=fitted), "common":long, "common_scores":score(long)})
+        result = aggregate.result()
+        self.assertEqual(result["pairs"],3)
+        self.assertEqual(result["mae_reduction"],-37.5)
+        self.assertEqual(result["old_tail_error"],5)
+        self.assertEqual(result["year_tail_error"],10)
+        self.assertAlmostEqual(result["non_tail_reduction"],100*2/3)

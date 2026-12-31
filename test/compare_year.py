@@ -69,6 +69,7 @@ class Measures:
     def __init__(self):
         self.stats = Counter()
         self.mape = {k: [] for k in ("old", "year", "base")}
+        self.errors = []
 
     def add(self, trial):
         old, new = trial["short"], trial["long"]
@@ -84,6 +85,10 @@ class Measures:
         s["year_hits"] += b["direction_hits"]
         s["old_train"] += old["current"]["train_count"]
         s["year_train"] += new["current"]["train_count"]
+        for short, long in zip(old["pairs"], trial["common"]):
+            self.errors.append((abs(short["estimate"] - short["actual"]),
+                                abs(long["estimate"] - long["actual"])))
+            s["changed_volume"] += short["uses_volume"] != long["uses_volume"]
         for label, before, after in (("old_base", a["model_mae"], a["baseline_mae"]),
                                       ("year_base", b["model_mae"], b["baseline_mae"]),
                                       ("year_old", b["model_mae"], a["model_mae"])):
@@ -111,6 +116,15 @@ class Measures:
             out[key + "_median_mape"] = median(self.mape[key])
         for metric in ("mae","rmse","median_mape"):
             out[metric+"_reduction"] = reduction(out["old_"+metric], out["year_"+metric])
+        # Diagnostic only, separate from all untrimmed headline results.
+        # Use a symmetric ordering so neither model selects favorable rows.
+        size = max(1, len(self.errors) // 100)
+        tail = sorted(self.errors, key=max, reverse=True)[:size]
+        for j, key in enumerate(("old", "year")):
+            out[key + "_tail_error"] = sum(p[j] for p in tail)
+        out["tail_n"] = size
+        out["non_tail_reduction"] = reduction(
+            s["old_abs"] - out["old_tail_error"], s["year_abs"] - out["year_tail_error"])
         return {k: round(float(v), 8) if isinstance(v, Decimal) else v for k,v in out.items()}
 
 
@@ -118,7 +132,7 @@ def run(stream, reader):
     cases = ("original", "annual")
     totals = {(case,h): Measures() for case in cases for h in HORIZONS}
     splits = {key: Measures() for key in EXPECTED}
-    by_market = {(m,h): Measures() for m in MARKETS for h in HORIZONS}
+    by_market = {(case,m,h): Measures() for case in cases for m in MARKETS for h in HORIZONS}
     start = perf_counter()
     for i, (page, item, old) in enumerate(original_pages(stream), 1):
         idx = archive_index(item, reader.annual_history(item))
@@ -141,8 +155,7 @@ def run(stream, reader):
                     totals[case, h].add(trial)
                     if original:
                         splits[page,h].add(trial)
-                    else:
-                        by_market[market,h].add(trial)
+                    by_market[case,market,h].add(trial)
         if i % 100 == 0:
             print("Checked", i, "items, seconds", round(perf_counter()-start,1), flush=True)
     for key, values in EXPECTED.items():
@@ -150,9 +163,10 @@ def run(stream, reader):
         if tuple(observed[k] for k in ("series","pairs","old_base_win","old_base_tie")) != values:
             raise ValueError(f"Original baseline failed reproduction for {key}")
     print("PASS reproduced original evaluation on both pages", flush=True)
-    for (m,h), metrics in by_market.items():
+    for (case,m,h), metrics in by_market.items():
         row = metrics.result()
-        print(m,h,row["series"],row.get("year_old_win",0),row.get("mae_reduction"),row.get("rmse_reduction"))
+        print(case,m,h,*(row.get(k) for k in ("series","pairs","year_old_win","old_mae","year_mae",
+                                              "mae_reduction","rmse_reduction","non_tail_reduction")))
     for key, metrics in totals.items():
         print(*key, json.dumps(metrics.result(), sort_keys=True), flush=True)
 

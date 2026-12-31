@@ -33,8 +33,13 @@ them. Existing committed code and historical raw files were retained.
   reference variant had the same prices, coverage and volume. No receipt
   mismatch occurred on reported values. Drop volume receipts for absent
   counts and keep genuine zeroes. A bounded read view can now project prior
-  daily updates after they leave the live 30-day window. Benchmark and
-  deployment acceptance are pending.
+  daily updates after they leave the live 30-day window. The revised
+  host test verified real source references and both calendar selectors.
+- The first pass exactly reproduced the four archived eligibility and
+  baseline results. At the original cutoff, 1-day pooled MAE grew 26.62%
+  and 7-day MAE fell 2.46%. Matched median per-series percentage errors
+  fell for both horizons. A second evaluation adds a symmetric sensitivity
+  check while preserving the untrimmed results. Deployment is pending.
 
 ### One-year daily archive, verified 2026-12-31 UTC
 

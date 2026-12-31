@@ -33,7 +33,7 @@ def _label(h, t):
     return t("下一次收盘", "Next close") if h == 1 else t("第 7 天收盘", "Day 7 close")
 
 
-def _forecast_card(report, t):
+def _forecast_card(report, t, short=None):
     h, current, scores = report["horizon"], report["current"], report["scores"]
     title = _label(h, t)
     with st.container(border=True):
@@ -55,6 +55,11 @@ def _forecast_card(report, t):
             st.caption(t("使用收益率、波动率和日成交量", "Uses returns, volatility and daily volume")
                        if current["uses_volume"] else
                        t("使用收益率和波动率，未使用成交量", "Uses returns and volatility without volume."))
+        if short:
+            short_price = short["current"]["estimate"]
+            st.caption(t(f"原 30 天模型 · {_number(short_price)} USD",
+                         f"Original 30-day model · {_number(short_price)} USD") if short_price is not None
+                       else t("原 30 天模型 · 样本不足或尚未更新", "30-day model · Insufficient or stale history"))
         if scores:
             model, base = scores["model_mae"], scores["baseline_mae"]
             verdict = (t("模型误差较低", "Lower model error") if model < base else
@@ -82,6 +87,8 @@ def _paired_table(trials, t):
             t("长历史 RMSE", "Long RMSE"): _number(long["model_rmse"]),
             t("RMSE 降幅", "RMSE reduction"): _pct(reduction(short["model_rmse"], long["model_rmse"])),
             t("不变基线 MAE", "Persistence MAE"): _number(long["baseline_mae"]),
+            t("30 天方向命中", "30d direction"): f"{short['direction_hits']} / {short['count']}",
+            t("长历史方向命中", "Long direction"): f"{long['direction_hits']} / {long['count']}",
         })
     if rows:
         _table(rows)
@@ -99,9 +106,9 @@ def _forecasts(points, now, t):
     end = points[-1]
     st.caption(t(f"数据截至 {end['price_date']} UTC · 有效小时 {end['valid']} / 24 · 查询于 {now:%Y-%m-%d %H:%M} UTC",
                  f"Data through {end['price_date']} UTC · Valid hours {end['valid']} / 24 · Checked {now:%Y-%m-%d %H:%M} UTC"))
-    for column, report in zip(st.columns(2), reports.values()):
+    for column, (h, report) in zip(st.columns(2), reports.items()):
         with column:
-            _forecast_card(report, t)
+            _forecast_card(report, t, trials[h]["short"] if len(points) > 30 else None)
     st.caption(t("实验预测。两个周期从最后一根日线起算。下一次收盘指当前 UTC 日结束时，"
                  "当天已经过去的时段不参与训练。涨跌幅相对最后收盘价。",
                  "Experimental estimates from the last daily close. The current UTC day is already in progress. "
@@ -134,9 +141,10 @@ def _forecasts(points, now, t):
                      format_func=lambda x: _label(x, t), key="v3_replay")
         pairs = reports[h]["pairs"]
         if len(pairs) > 30:
-            count = st.select_slider(t("图中回测点数", "Plotted test dates"),
-                                     options=sorted({30, min(90, len(pairs)), len(pairs)}),
-                                     value=len(pairs), key=f"v3_chart_count_{h}")
+            view = st.radio(t("图中回测点数", "Plotted test dates"), [0, 30, 90], horizontal=True,
+                            format_func=lambda v: t("全部", "All") if not v else str(v),
+                            key=f"v3_chart_count_{h}")
+            count = min(view or len(pairs), len(pairs))
         else:
             count = len(pairs)
         data, spec = backtest_chart(pairs[-count:], t)
