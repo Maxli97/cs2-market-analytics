@@ -200,8 +200,16 @@ def work(db, *, seconds=1200, limit=None):
     """Return True only after the independent database audit and visibility gate."""
     if not db.autocommit:
         raise ValueError("Autocommit required for independent checkpoints")
+    # A completed archive never needs a network slot, even if an operator
+    # has already finished the audit while this sensor was rescheduled.
+    status = db.execute("""SELECT finished_at,planned,
+        (SELECT count(*) FROM provider.annual_batch b WHERE b.run_id=r.id)
+        FROM provider.annual_run r WHERE label=%s""", (LABEL,)).fetchone()
+    if status and status[0]:
+        return True
     remaining = seconds_left(datetime.now(timezone.utc))
-    if remaining < 210:
+    ready = bool(status and status[1] == status[2])
+    if not remaining or (remaining < 210 and not ready):
         return False
     if not db.execute("SELECT pg_try_advisory_lock(20261227,2)").fetchone()[0]:
         return False
@@ -234,7 +242,9 @@ def work(db, *, seconds=1200, limit=None):
             saved += 1
             if saved % 10 == 0:
                 print("Verified and saved", len(prior) + saved, "of", total, flush=True)
-        if seconds_left(datetime.now(timezone.utc)) < 900:
+        # 18:40 is already twenty minutes before the host stops. At this
+        # point there is no more HTTP traffic, only the atomic local audit.
+        if not seconds_left(datetime.now(timezone.utc)):
             return False
         from src.audit_annual import verify
         result = verify(db, rid)

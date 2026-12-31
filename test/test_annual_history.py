@@ -3,13 +3,14 @@ from datetime import datetime, timedelta, timezone
 import gzip
 import json
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock, Mock, patch
 
 from src.annual_history import (FIRST,LAST,DAY,HISTORY_END,MAX_ARCHIVE,MIN_FREE,MAX_ATTEMPTS,
                                MARKETS,windows,plan,signature,seconds_left,check_capacity,
-                               get_body,reduce_response,counts)
+                               get_body,reduce_response,counts,work)
 from src.audit_annual import Coverage, dates
 from src.openskin_raw import HTTPError
+from src.openskin_history import request_id
 
 
 class AnnualTests(TestCase):
@@ -63,6 +64,28 @@ class AnnualTests(TestCase):
         with self.assertRaises(RuntimeError):
             get_body(db,1,{},transport,Mock())
         transport.assert_called_once()
+
+    def test_no_new_fetch_in_shutdown_margin_but_finished_pages_can_be_checked(self):
+        db = MagicMock(autocommit=True)
+        req = next(plan(["a"]))
+        db.execute.return_value.fetchone.side_effect = [(None,1,0),(None,1,1),(True,),(LAST,1,1)]
+        cur = db.execute.return_value
+        db.execute.side_effect = [cur, cur, cur, [(0,request_id(req))], cur, cur]
+        with patch("src.annual_history.seconds_left", return_value=60), \
+             patch("src.annual_history.get_body") as fetch, \
+             patch("src.annual_history.initialize") as init, \
+             patch("src.annual_history.archive_size", return_value=12), \
+             patch("src.annual_history.shutil.disk_usage", return_value=Mock(free=MIN_FREE)), \
+             patch("src.annual_history.plan", return_value=[req]), \
+             patch("src.audit_annual.verify",return_value={"totals": {}}) as audit:
+            self.assertFalse(work(db))
+            init.assert_not_called()
+            init.return_value = (1,["a"],1,"hash",None,1)
+            with patch("builtins.print"):
+                self.assertTrue(work(db))
+            audit.assert_called_once_with(db,1)
+            fetch.assert_not_called()
+        self.assertTrue(work(db))
 
     def test_transient_525_is_bounded(self):
         db = MagicMock()

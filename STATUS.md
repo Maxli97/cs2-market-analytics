@@ -30,7 +30,13 @@ them. Existing committed code and historical raw files were retained.
   [manual DAG](dags/annual_history.py) and [audit](src/audit_annual.py).
   The plan covers 47,004 exact variants, five markets and both series in
   2,090 requests before retries. The 24 focused offline checks passed.
-  Full import, audit and billing checks remain pending.
+- The seed was frozen from verified revision 1000005. All 22 first-page
+  requests and 22 second-page requests passed. Airflow resumed at ordinal
+  44 and automatically continued after its first 245 saved requests. More
+  than 1,790 batches were committed by 01:01 UTC on Dec 31. The network
+  cutoff stays in place. A complete batch set can start local verification
+  until 18:40 UTC−07, 20 minutes before shutdown. See [annual archive
+  operations](docs/ANNUAL_HISTORY.md). Final audit and billing are pending.
 
 ### V3 private release, 2026-12-30 UTC
 
