@@ -51,25 +51,26 @@ def candle_chart(series, lang, *, native=True):
     color = {"field": "direction", "type": "nominal", "legend": None,
              "scale": {"domain": ["up", "down", "flat"], "range": ["#50D7AE", "#FF778A", "#C3D2E0"]}}
     candles = [{"filter": "isValid(datum.close)"}]
+    dense = len(days) > 90
     layers = [
-        {"transform": candles, "mark": {"type": "rule", "strokeWidth": 1.6},
+        {"transform": candles, "mark": {"type": "rule", "strokeWidth": 0.8 if dense else 1.6},
          "encoding": {"y": axis("low"), "y2": {"field": "high"}, "color": color}},
         {"transform": candles, "mark": {"type": "bar", "width": {"band": 0.6}, "cornerRadius": 1},
          "encoding": {"y": axis("open"), "y2": {"field": "close"}, "color": color}},
         {"transform": [{"filter": "isValid(datum.close) && datum.direction === 'flat'"}],
-         "mark": {"type": "tick", "orient": "horizontal", "thickness": 2.5, "opacity": 1},
+         "mark": {"type": "tick", "orient": "horizontal", "thickness": 1 if dense else 2.5, "opacity": 1},
          "encoding": {"y": axis("close"), "color": color}},
     ]
     for key, stroke in (("ma7", "#66ADFF"), ("ma30", "#BA98FF")):
         layers.append({"transform": [{"filter": f"isValid(datum.{key})"}],
-                       "mark": {"type": "line", "strokeWidth": 2, "color": stroke,
-                                "point": {"filled": True, "fill": stroke, "opacity": 1,
+                       "mark": {"type": "line", "strokeWidth": 1.3 if dense else 2, "color": stroke,
+                                "point": False if dense else {"filled": True, "fill": stroke, "opacity": 1,
                                           "size": 24 if key == "ma7" else 54}},
                        "encoding": {"y": axis(key), "detail": {"field": "segment", "type": "nominal"},
                                     "order": {"field": "date", "type": "ordinal"}}})
     if native:
         layers.append({"transform": [{"filter": "isValid(datum.native_price)"}],
-                       "mark": {"type": "point", "shape": "diamond", "size": 72,
+                       "mark": {"type": "point", "shape": "diamond", "size": 8 if dense else 72,
                                 "filled": True, "opacity": 0.95, "color": "#FFCB66"},
                        "encoding": {"y": axis("native_price")}})
     # A transparent band makes thin candles and single-hour days easy to inspect.

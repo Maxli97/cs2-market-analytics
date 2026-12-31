@@ -32,7 +32,7 @@ def panel(item, candles, native, today):
         for row in daily_trends(native, "provider", 365, as_of=today):
             # The API describes traded units only for Steam. Other markets
             # can return undocumented counts, which stay in the raw view.
-            if row["market_code"] == "steam":
+            if row["market_code"] == "steam" and row["volume"] is not None:
                 volumes[row["market_code"], row["price_date"]] = row
     markets = defaultdict(list)
     for bar in bars:

@@ -8,7 +8,7 @@ from threading import BoundedSemaphore, Lock
 from time import monotonic
 
 from dashboard.trends import LOOKBACK_DAYS
-from dashboard.year_history import LABEL as ANNUAL_LABEL
+from dashboard.year_history import LABEL as ANNUAL_LABEL, LAST as ARCHIVE_END
 
 
 SEARCH = """SELECT market_hash_name FROM core.dim_item
@@ -52,6 +52,10 @@ ANNUAL = """SELECT label,market_hash_name,market_code,kind,first_day,last_day,sa
 request_id,wire_sha256,received_at,daily_sha256,lineage
 FROM marts.annual_daily WHERE label=%s AND market_hash_name=%s
 ORDER BY market_code,kind,first_day LIMIT 33"""
+RETIRED = """SELECT market_hash_name,market_code,kind,first_day,last_day,revision,
+request_id,wire_sha256,received_at,daily_sha256,samples
+FROM marts.annual_updates WHERE market_hash_name=%s AND last_day BETWEEN %s AND %s
+AND first_day<%s AND revision<=%s ORDER BY last_day,market_code,kind LIMIT 3650"""
 HEALTH = """SELECT (SELECT count(*) FROM core.dim_item) AS item_count,
 (SELECT count(*) FROM ops.ingestion_batch WHERE status = 'published') AS published_batches,
 (SELECT max(observed_at) FROM ops.ingestion_batch WHERE status = 'published') AS last_observed_at"""
@@ -241,6 +245,17 @@ class ReadOnlyTools:
         """32 published slices per exact item. Detect an extra slice before stitching."""
         self._name(name)
         return self._query(ANNUAL, (ANNUAL_LABEL, name))
+
+    def annual_updates(self, name, latest):
+        """Include corrections to the archive once they leave the newest 30 dates."""
+        self._name(name)
+        first, last, revision = latest["first_day"], latest["last_day"], latest["revision"]
+        if (latest["market_hash_name"] != name or type(first) is not date or type(last) is not date
+                or (last-first).days != 29 or type(revision) is not int or revision < 1):
+            raise ValueError("Expected one paired rolling publication")
+        if first < ARCHIVE_END:
+            return []
+        return self._query(RETIRED, (name, last-timedelta(days=364), last, first, revision))
 
     def daily_pair(self, name):
         self._name(name)

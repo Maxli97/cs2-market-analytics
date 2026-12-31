@@ -28,7 +28,13 @@ them. Existing committed code and historical raw files were retained.
 - The initial 1,000-variant archive was identified and its checksum and
   membership were verified locally. All 334 offline tests passed, including
   calendar, provenance, future-price perturbation and matched-target checks.
-  The host benchmark and activation are pending.
+- The first live comparison identified stale receipt labels on missing
+  Steam volume samples. All 150 overlapping item-market dates for the
+  reference variant had the same prices, coverage and volume. No receipt
+  mismatch occurred on reported values. Drop volume receipts for absent
+  counts and keep genuine zeroes. A bounded read view can now project prior
+  daily updates after they leave the live 30-day window. Benchmark and
+  deployment acceptance are pending.
 
 ### One-year daily archive, verified 2026-12-31 UTC
 

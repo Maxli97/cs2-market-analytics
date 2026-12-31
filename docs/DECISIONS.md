@@ -348,3 +348,8 @@ schedule. The following describes a possible future deployment only.
   cutoff without changing their final 30 prices. Run a second comparison
   on Dec 29 using the entire fixed archive and the production Steam volume
   rules. Historical revisions may include data added after the replay dates.
+- Resolve earlier corrections from completed rolling checkpoints only
+  when those dates have left the live window. Bind the item, dates and
+  maximum revision. Use each publication's own catalog position. Preserve
+  positive samples against later nonpositive inputs, matching the daily
+  publisher. Keep the frozen archive unchanged and show uncovered days.

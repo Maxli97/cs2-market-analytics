@@ -324,13 +324,16 @@ if primary and series:
     try:
         slices = read_tool("annual_history", selected)
         if slices:
-            primary, series = extend_pair(selected, slices, primary, series)
+            updates = tools.annual_updates(selected, primary[0])
+            primary, series = extend_pair(selected, slices, primary, series, updates)
             archive = slices
+        else:
+            st.caption(t("此变体无对应的固定年档，仅显示最近发布的日线。",
+                         "No annual record for this exact variant. Only recent daily prices are available."))
     except Exception:
         st.info(t("年档暂不可用，趋势和回测沿用已核验的近 30 天数据。",
                   "Annual archive unavailable. Trends and replays use the verified 30-day window."))
-    if archive and primary[0]["uncovered_days"]:
-        gap = primary[0]["uncovered_days"]
+    if archive and (gap := max(r["uncovered_days"] for r in (*primary, *series))):
         st.info(t(f"年档和滚动窗口间有 {gap} 天未覆盖，日期已留空。",
                   f"{gap} dates between the archive and rolling window remain empty."))
 

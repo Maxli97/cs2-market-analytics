@@ -86,6 +86,17 @@ class YearHistoryTests(TestCase):
         self.assertIsNone(data[-1]["change_1d_pct"])
         self.assertIsNone(data[-1]["ma30"])
 
+    def test_unreported_volume_has_no_receipt_and_zero_volume_keeps_its_receipt(self):
+        archive, c, n = fixture()
+        n[0]["samples"].pop(LAST.isoformat())
+        n[0]["lineage"].pop(LAST.isoformat())
+        for sources in ((c, n), extend_pair(ITEM, archive, c, n)):
+            data = panel(ITEM, *sources, LAST+2*DAY)["steam"]
+            self.assertIsNone(data[-2]["volume_request_id"])
+            self.assertIsNone(data[-2]["volume_received_at"])
+            self.assertEqual(data[-1]["volume"], 0)
+            self.assertEqual(data[-1]["volume_request_id"], "new")
+
     def test_missing_or_duplicated_request_fails_even_if_no_quotes(self):
         archive, c, n = fixture()
         self.assertEqual(len(archive), 32)
@@ -130,6 +141,36 @@ class YearHistoryTests(TestCase):
             model = compare_windows(edited, h, LAST+DAY, full_replay=False)
             self.assertEqual(model["common"][-1]["estimate"], trial["common"][-1]["estimate"])
             self.assertNotEqual(model["common"][-1]["actual"], trial["common"][-1]["actual"])
+
+    def test_corrections_survive_the_30_day_boundary_without_filling_missing_dates(self):
+        archive, _, _ = fixture()
+        parts = archive_index(ITEM, archive)["steam","hourly"]
+        from dashboard.year_history import merge_series
+        recent = dict(make_slice("steam","hourly",LAST+3*DAY,LAST+32*DAY,"now","42"),
+                      revision=1000037)
+        corrected = dict(make_slice("steam","hourly",LAST-DAY,LAST+DAY,"recheck","27"),
+                         revision=1000006)
+        delayed = dict(make_slice("steam","hourly",LAST,LAST+2*DAY,"later","28"),
+                       revision=1000007)
+        delayed["samples"][LAST.isoformat()] = bar(None)
+        merged = merge_series(parts, recent, [delayed, corrected])
+        self.assertEqual(merged["first_day"], FIRST+32*DAY)
+        self.assertEqual(merged["samples"][LAST.isoformat()]["close"], "27")
+        self.assertEqual(merged["lineage"][LAST.isoformat()][0], "recheck")
+        self.assertEqual(merged["samples"][(LAST+DAY).isoformat()]["close"], "28")
+        self.assertEqual(merged["uncovered_days"], 0)
+        self.assertEqual(merge_series(parts, recent, [corrected])["uncovered_days"], 1)
+        with self.assertRaises(ValueError):
+            merge_series(parts, recent, [dict(delayed,revision=1000040)])
+        t = ReadOnlyTools()
+        t._query = Mock(return_value=[])
+        t.annual_updates(ITEM, dict(recent,first_day=LAST-DAY,last_day=LAST+28*DAY))
+        t._query.assert_not_called()
+        t.annual_updates(ITEM, recent)
+        sql, args = t._query.call_args.args
+        self.assertIn("marts.annual_updates",sql)
+        self.assertTrue(sql.endswith("LIMIT 3650"))
+        self.assertEqual(args,(ITEM,FIRST+32*DAY,LAST+32*DAY,LAST+3*DAY,1000037))
 
     def test_no_manufactured_percentage_and_unpaired_scores(self):
         self.assertEqual(reduction(Decimal("2"), Decimal("1.5")), Decimal("25"))

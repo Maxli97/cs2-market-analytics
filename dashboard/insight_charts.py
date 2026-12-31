@@ -36,7 +36,8 @@ def backtest_chart(pairs, t):
                          "amount": exact_amount(row[field]) if field != "estimate" else f"{row[field]:.6g}"})
         last = day
     chart = _base(labels, t)
-    chart["mark"] = {"type": "line", "point": {"filled": True, "size": 46}, "strokeWidth": 2}
+    chart["mark"] = {"type": "line", "point": {"filled": True, "size": 8 if len(pairs)>90 else 46},
+                     "strokeWidth": 1.4 if len(pairs)>90 else 2}
     chart["encoding"].update({
         "color": {"field": "series", "type": "nominal", "title": None, "legend": {"orient": "bottom"},
                   "scale": {"domain": list(names.values()), "range": ["#57DDB3", "#74ADFF", "#FFC668"]}},
@@ -70,11 +71,11 @@ def anomaly_chart(points, t):
     chart["layer"] = [
         {"mark": {"type": "line", "stroke": "#6B99B5", "strokeWidth": 2},
          "encoding": {"detail": {"field": "segment", "type": "nominal"}}},
-        {"mark": {"type": "circle", "size": 44, "opacity": 1},
+        {"mark": {"type": "circle", "size": 9 if len(labels)>90 else 44, "opacity": 1},
          "encoding": {"color": {"condition": {"test": "isValid(datum.flag)", "value": "#57DDB3"},
                                 "value": "#8696AA"}}},
         {"transform": [{"filter": "datum.flag === true"}],
          "mark": {"type": "point", "shape": "diamond", "filled": True, "opacity": 1,
-                  "size": 170, "fill": "#FF9A65", "stroke": "#18222D", "strokeWidth": 1.5}},
+                  "size": 50 if len(labels)>90 else 170, "fill": "#FF9A65", "stroke": "#18222D", "strokeWidth": 1.5}},
     ]
     return data, chart

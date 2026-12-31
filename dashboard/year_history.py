@@ -1,6 +1,7 @@
 """Validated daily archive slices plus the separately published live tail."""
 from collections import defaultdict
 from datetime import date, timedelta
+from decimal import Decimal
 
 from src.openskin_bulk import MARKETS
 
@@ -62,7 +63,11 @@ def archive_index(item, rows):
     return result
 
 
-def merge_series(parts, recent=None):
+def _positive(value, kind):
+    return bool(value) and (value["valid"] > 0 if kind == "hourly" else Decimal(value[0]) > 0)
+
+
+def merge_series(parts, recent=None, updates=()):
     """Prepend only earlier dates. In particular, never revive removed tail values."""
     if recent is None:
         # The last slice stores receipts per date instead of one top-level
@@ -81,22 +86,51 @@ def merge_series(parts, recent=None):
         if row["market_code"] != recent["market_code"] or row["market_hash_name"] != recent["market_hash_name"]:
             raise ValueError("Wrong market or variant")
         _slice(row, start, first-DAY, samples, refs)
-    _slice({**recent, "kind": parts[0]["kind"]}, first, last, samples, refs)
+    # Reapply verified corrections as dates leave the live 30-day view.
+    # Match publish_rolling's rule: a nonpositive response cannot erase a positive.
+    kind = parts[0]["kind"]
+    covered = set()
+    for update in sorted(updates, key=lambda r: r["last_day"]):
+        a, b = update["first_day"], update["last_day"]
+        if (update["market_hash_name"] != recent["market_hash_name"]
+                or update["market_code"] != recent["market_code"] or update["kind"] != kind
+                or not 0 <= (b-a).days < 30 or not LAST < b <= last
+                or update["revision"] > recent["revision"]):
+            raise ValueError("Invalid published daily update")
+        covered.update(a + i*DAY for i in range((b-a).days+1))
+        changes, origins = {}, {}
+        _slice(update, start, first-DAY, changes, origins)
+        for key, value in changes.items():
+            if _positive(value, kind) or not _positive(samples.get(key), kind):
+                samples[key], refs[key] = value, origins[key]
+    _slice({**recent, "kind": kind}, first, last, samples, refs)
+    gap_start = max(start, LAST+DAY)
+    missing = sum(gap_start + i*DAY not in covered for i in range((first-gap_start).days))
     return {**recent, "first_day": start, "samples": samples, "lineage": refs,
-            "archive_label": LABEL, "uncovered_days": max(0, (first - LAST).days - 1)}
+            "archive_label": LABEL, "uncovered_days": missing}
 
 
-def extend_pair(item, archive, candles, native):
+def extend_pair(item, archive, candles, native, updates=()):
     """Use the daily_pair snapshot on all overlapping dates for both sources."""
     index = archive_index(item, archive)
     windows = {(row["first_day"], row["last_day"], row["revision"]) for row in (*candles, *native)}
     if len(windows) != 1:
         raise ValueError("Mismatched rolling publications")
+    retained = defaultdict(list)
+    unique = set()
+    for update in updates:
+        key = (update["market_code"], update["kind"])
+        identity = key + (update["last_day"],)
+        if key not in index or identity in unique:
+            raise ValueError("Unknown or duplicated checkpoint")
+        unique.add(identity)
+        retained[key].append(update)
     result = []
     for kind, rows in zip(KINDS, (candles, native)):
         if len(rows) != 5 or {r["market_code"] for r in rows} != set(MARKETS):
             raise ValueError("Incomplete current market coverage")
-        result.append([merge_series(index[r["market_code"], kind], r) for r in rows])
+        result.append([merge_series(index[r["market_code"], kind], r, retained[r["market_code"], kind])
+                       for r in rows])
     return tuple(result)
 
 

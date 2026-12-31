@@ -21,7 +21,8 @@ def check_data():
     monthly = t.daily_pair(ITEM)
     fixed = panel(ITEM, *frozen_pair(ITEM, slices), today)
     old = panel(ITEM, *monthly, today)
-    fresh = panel(ITEM, *extend_pair(ITEM, slices, *monthly), today)
+    updates = t.annual_updates(ITEM, monthly[0][0])
+    fresh = panel(ITEM, *extend_pair(ITEM, slices, *monthly, updates), today)
     assert len(fixed) == len(fresh) == 5
     for market, points in fresh.items():
         frozen = fixed[market]
@@ -85,8 +86,33 @@ def check_ui():
     print("PASS frozen and rolling dates, 365 candles and native prices, matched errors, both languages")
 
 
+def check_checkpoint_read():
+    """Simulate retirement of yesterday's bar using already committed checkpoints."""
+    t = ReadOnlyTools()
+    live = t.daily_pair(ITEM)
+    end = live[0][0]["last_day"]
+    if end <= LAST:
+        return
+    start = end + DAY
+    simulated = dict(live[0][0], first_day=start, last_day=start+29*DAY)
+    snapshots = t.annual_updates(ITEM, simulated)
+    assert snapshots
+    history = t.annual_history(ITEM)
+    empty = [[dict(r, first_day=start, last_day=start+29*DAY, samples={}, lineage={})
+              for r in side] for side in live]
+    restored = extend_pair(ITEM, history, *empty, snapshots)
+    for old, new in zip(live, restored):
+        for row, after in zip(old, new):
+            assert row["market_code"] == after["market_code"]
+            for d, sample in row["samples"].items():
+                assert after["samples"][d] == sample
+                assert after["lineage"][d][:2] == row["lineage"][d][:2]
+    print("PASS retained corrections and sources", len(snapshots), flush=True)
+
+
 if __name__ == "__main__":
     with patch("dashboard.project_ai.ProjectAI._request") as model:
         check_data()
+        check_checkpoint_read()
         check_ui()
         model.assert_not_called()
