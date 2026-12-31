@@ -1,0 +1,26 @@
+[Unit]
+Description=CS2 public event and price risk snapshot
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=cs2_dashboard
+Group=cs2_dashboard
+WorkingDirectory=/opt/cs2/app
+Environment=PGHOST=/var/run/postgresql PGUSER=cs2_dashboard PGDATABASE=cs2
+Environment=AWS_EC2_METADATA_DISABLED=true
+ExecStart=/opt/cs2/venv/bin/python -B -m src.risk_monitor
+StateDirectory=cs2-risk
+StateDirectoryMode=0700
+UMask=0077
+Nice=10
+MemoryMax=320M
+TimeoutStartSec=150
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=-/etc/cs2 -/var/lib/cs2_dashboard
+IPAddressDeny=169.254.169.254/32
+IPAddressDeny=fd00:ec2::254/128

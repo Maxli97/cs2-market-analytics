@@ -99,11 +99,13 @@ install -d -m 0750 -o cs2_loader -g cs2_loader /var/lib/cs2_loader/dbt
 install -m 0644 "$APP/warehouse/dbt/profiles.yml" /var/lib/cs2_loader/dbt/
 install -m 0755 "$APP/infra/host/run-etl.sh" /opt/cs2/run-etl.sh
 install -m 0644 "$APP/infra/host/cs2-dashboard.service" /etc/systemd/system/
+install -m 0644 "$APP/infra/host/cs2-risk.service" "$APP/infra/host/cs2-risk.timer" /etc/systemd/system/
 systemctl daemon-reload
 
 # Catch up and build the serving views, even when the bucket is initially empty.
 runuser -u cs2_loader -- /opt/cs2/run-etl.sh
 systemctl enable --now cs2-dashboard
+systemctl enable --now cs2-risk.timer
 curl --silent --show-error --fail --retry 10 --retry-delay 2 --retry-connrefused \
   http://127.0.0.1:8501/_stcore/health >/dev/null
 counts=$(runuser -u cs2_loader -- psql -h /var/run/postgresql -d cs2 -Atqc "SELECT 'items='||(SELECT count(*) FROM core.dim_item)||' batches='||(SELECT count(*) FROM ops.ingestion_batch WHERE status='published')||' latest='||(SELECT count(*) FROM core.price_latest)")

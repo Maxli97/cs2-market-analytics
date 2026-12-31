@@ -1,0 +1,10 @@
+[Unit]
+Description=Update the private CS2 risk center after hourly publication
+
+[Timer]
+OnCalendar=*-*-* *:14:00 UTC
+AccuracySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

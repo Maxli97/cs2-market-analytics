@@ -116,6 +116,18 @@ on Dec 31. It reports both horizon-specific errors and direction hit rates.
 
 **Total planned effort: 158 hours** (84 + 36 + 38), not recorded time spent.
 
+## V4 phase one — Event and price risk alerts
+
+User-approved extension beyond the original effort estimate. See the
+[monitoring contract](V4.md) and [acceptance status](../STATUS.md).
+
+- [x] Valve notice ingestion, filtering, edition recognition and provenance.
+- [x] Major tournament calendar with seven-day and one-day reminders.
+- [x] Background six-hour and daily price checks across five markets.
+- [x] Event scope, catalog examples and time-bounded associations.
+- [x] Bilingual in-app risk center with evidence and item drilldown.
+- [ ] Verify restricted host performance, private UI and installed timer.
+
 ## Monitoring acceptance targets
 
 - Ingestion: API success, counts, S3 writes and last success; SNS email after

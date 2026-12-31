@@ -353,3 +353,16 @@ schedule. The following describes a possible future deployment only.
   maximum revision. Use each publication's own catalog position. Preserve
   positive samples against later nonpositive inputs, matching the daily
   publisher. Keep the frozen archive unchanged and show uncovered days.
+
+## 2026-12-31 — Private risk monitoring
+
+- The owner approved phase one on the existing daytime host after isolated
+  validation. Reuse the current reader and compute. No new cloud resources,
+  additional uptime, paid models, IAM changes, external delivery or public access.
+- Separate official events from measured moves. A time and category match
+  supports investigation without assigning a cause or predicting direction.
+  Use the published dates, distinguish unavailable coverage and label the
+  original Steam/BLAST sources, catalog scope and statistical limits.
+- A bounded systemd job keeps the [V4 snapshot](V4.md) independent of browser
+  sessions and ingestion. The original V2 threshold rules remain per session.
+  Retain source receipts, publish atomically and alert in the private UI only.

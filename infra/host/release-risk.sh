@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Run only from a verified, root-owned release tree, outside the live app.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+app=/opt/cs2/app
+py=/opt/cs2/venv/bin/python
+[[ $EUID == 0 && $PWD != "$app" && -f "$app/dashboard/app.py" ]]
+files=(src/risk_{calendar,monitor,valve}.py dashboard/risk_{links,prices,ui}.py
+       dashboard/risk_weapons.json dashboard/app.py)
+units=(cs2-risk.service cs2-risk.timer)
+reader() {
+  runuser -u cs2_dashboard -- env -i PATH=/opt/cs2/venv/bin:/usr/bin:/bin \
+    HOME=/var/lib/cs2_dashboard PYTHONPATH="$PWD" PGHOST=/var/run/postgresql \
+    PGUSER=cs2_dashboard PGDATABASE=cs2 AWS_EC2_METADATA_DISABLED=true \
+    "$py" -B -u -m "$@"
+}
+manifest() {
+  sha256sum "${files[@]}" infra/host/cs2-risk.{service,timer} test/host_risk.py
+}
+health() {
+  "$py" - <<'PY'
+import time, urllib.request
+for _ in range(20):
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8501/_stcore/health",timeout=2) as response:
+            if response.read(32)==b"ok":
+                break
+    except OSError:
+        pass
+    time.sleep(1)
+else:
+    raise SystemExit("Dashboard health failed")
+PY
+}
+case ${1:-} in
+  check)
+    install -m 0640 -o root -g cs2_dashboard "$app/dashboard/catalog.zh.json" dashboard/
+    systemd-analyze verify infra/host/cs2-risk.service infra/host/cs2-risk.timer
+    reader unittest discover -s test -p 'test_risk*.py'
+    reader test.host_risk
+    reader test.host_dashboard
+    reader test.host_year
+    manifest > .risk-verified
+    echo 'ISOLATED PASS'
+    ;;
+  install)
+    manifest | cmp - .risk-verified
+    backup=$(mktemp -d /opt/cs2/risk-backup.XXXXXXXX)
+    echo "Rollback files $backup"
+    for file in "${files[@]}"; do
+      if [[ -e $app/$file ]]; then
+        mkdir -p "$backup/$(dirname "$file")"
+        cp -p "$app/$file" "$backup/$file"
+      fi
+    done
+    for unit in "${units[@]}"; do
+      [[ ! -e /etc/systemd/system/$unit ]] || cp -p "/etc/systemd/system/$unit" "$backup/"
+    done
+    rollback() {
+      set +e
+      systemctl disable --now cs2-risk.timer
+      for file in "${files[@]}"; do
+        [[ ! -e $backup/$file ]] || cp -p "$backup/$file" "$app/$file"
+      done
+      for unit in "${units[@]}"; do
+        [[ ! -e $backup/$unit ]] || cp -p "$backup/$unit" /etc/systemd/system/
+      done
+      systemctl daemon-reload
+      systemctl restart cs2-dashboard
+      echo 'Restored previous app, risk timer disabled'
+    }
+    trap rollback ERR
+    for file in "${files[@]}"; do
+      install -m 0644 "$file" "$app/$file.v4"
+      mv -f "$app/$file.v4" "$app/$file"
+      cmp "$file" "$app/$file"
+    done
+    install -m 0644 infra/host/cs2-risk.{service,timer} /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl start cs2-risk.service
+    (cd "$app" && reader src.risk_monitor --verify)
+    systemctl restart cs2-dashboard
+    health
+    systemctl enable --now cs2-risk.timer
+    systemctl is-active cs2-risk.timer
+    systemctl is-active cs2-dashboard
+    systemctl list-timers cs2-risk.timer --no-pager
+    trap - ERR
+    echo 'INSTALLED PASS'
+    ;;
+  *) echo 'Expected check or install' >&2; exit 2 ;;
+esac

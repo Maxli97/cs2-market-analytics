@@ -12,6 +12,7 @@ from dashboard.item_names import item_label, search_items
 from dashboard.insights_ui import render_insights
 from dashboard.project_ai import ProjectAI
 from dashboard.rankings import compare_markets
+from dashboard.risk_ui import render_center, render_entry
 from dashboard.research import answer, daily_table, explanation_topic, provider_table, inference_error, spread_summary
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 from dashboard.traffic import allow_rerun
@@ -133,12 +134,20 @@ with st.sidebar:
     st.divider()
     st.caption(t("数据工程作品集", "PORTFOLIO / DATA ENGINEERING") + "\n\nPython · PostgreSQL · dbt · Airflow · AWS")
 
+if state.get("_risk_open"):
+    for key in ("item_search", "item_variant", "history_days", "research_question", "workspace_tab"):
+        if key in state:
+            state[key] = state[key]
+    render_center(st, tools, lang, t, state.get("item_variant"))
+    stop_item_view()
+
 eyebrow = t("CS2 市场行情 · OpenSkin", "CS2 MARKET DATA · OpenSkin")
 st.markdown(f'<div class="eyebrow">{eyebrow}</div>', unsafe_allow_html=True)
 st.title(t("CS2 跨市场价格查询", "The market, in perspective."))
 hero = t("比较五个市场的报价和买卖价差，查看日 K 线、异常变动与价格预测回测。",
          "Compare quotes across five markets and inspect candles, liquidity, unusual moves and forecast errors.")
 st.markdown(f'<div class="hero-note">{hero}</div>', unsafe_allow_html=True)
+render_entry(st, lang, t)
 
 try:
     health = read_tool("health")

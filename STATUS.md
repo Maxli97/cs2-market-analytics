@@ -19,6 +19,19 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### V4 phase one · private risk center candidate, 2026-12-31 UTC
+
+- Built the [risk center](docs/V4.md), joining Valve item notices and
+  tournament reminders with separate six-hour and daily price screens.
+  The bilingual reader shows source coverage and scoped catalog examples.
+- All 365 offline tests passed on Windows. The release and bootstrap shell
+  scripts passed syntax checks. Live HTTPS reads of both Valve feeds agreed
+  on two item events. BLAST yielded 22 upcoming listings. The integrated
+  snapshot round-trip used real feeds and a stub price reader. The pinned
+  game's 107 Covert weapon rules covered all 892 non-souvenir Covert weapon
+  variants in the verified local catalog.
+- Isolated database and Streamlit checks and installation remain pending.
+
 ### Annual Dashboard integration and V3 comparison, 2026-12-31 UTC
 
 - The released dashboard reads verified annual slices for one exact item and
