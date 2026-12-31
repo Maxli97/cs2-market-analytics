@@ -10,7 +10,8 @@ from dashboard.analytics_ui import render_rankings, render_trends
 from dashboard.display import display_rows, error_label, market_label, status_label, timestamp, tool_label
 from dashboard.item_names import item_label, search_items
 from dashboard.insights_ui import render_insights
-from dashboard.favorite_ui import shortcut
+from dashboard.favorite_ui import private, shortcut
+from dashboard.ops_ui import render as render_ops
 from dashboard.project_ai import ProjectAI
 from dashboard.rankings import compare_markets
 from dashboard.risk_ui import render_center, render_entry
@@ -132,14 +133,20 @@ with st.sidebar:
     st.caption(t("所有时间均为 UTC。保留来源币种，不另行换汇。",
                  "All timestamps UTC. No project-side currency conversion."))
     st.button(t("刷新数据", "Refresh evidence"), use_container_width=True)
+    if private(st) and st.button(t("运行与费用", "Operations and costs"), key="ops_open", use_container_width=True):
+        state["_risk_open"] = False
+        state["_ops_open"] = True
     st.divider()
     st.caption(t("数据工程作品集", "PORTFOLIO / DATA ENGINEERING") + "\n\nPython · PostgreSQL · dbt · Airflow · AWS")
 
-if state.get("_risk_open"):
+if state.get("_risk_open") or state.get("_ops_open"):
     for key in ("item_search", "item_variant", "history_days", "research_question", "workspace_tab"):
         if key in state:
             state[key] = state[key]
-    render_center(st, tools, lang, t, state.get("item_variant"))
+    if state.get("_ops_open") and private(st):
+        render_ops(st, lang, t)
+    else:
+        render_center(st, tools, lang, t, state.get("item_variant"))
     stop_item_view()
 
 eyebrow = t("CS2 市场行情 · OpenSkin", "CS2 MARKET DATA · OpenSkin")

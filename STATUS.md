@@ -26,6 +26,14 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### V4.2 · private operations candidate, 2026-12-31 UTC
+
+- Added [quality, local recovery and cost controls](docs/V4_2.md) with
+  restricted market and workflow reads, manual private billing observations
+  and time-bounded estimates. All 437 offline tests passed. Host preflight
+  confirmed PostgreSQL 16, a roughly 8.7 GiB project database, about 77 GiB
+  free and an active scheduler. Live restore and release checks are pending.
+
 ### V4.1 · private favorites and alert journal release, 2026-12-31 UTC
 
 - Added persistent exact-variant rules, independent five-market comparisons,

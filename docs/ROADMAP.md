@@ -137,6 +137,13 @@ User-approved extension beyond the original effort estimate. See the
 
 External delivery is deferred. No email, Telegram, or paid model calls.
 
+## V4.2 — Private operations
+
+- [x] Quality, late-publication, Airflow and storage monitoring.
+- [x] Bounded logical archives and isolated restoration checks.
+- [x] Account billing snapshots, per-service amounts and independent schedule estimates.
+- [ ] Verify actual same-host recovery and installed private operations.
+
 ## Monitoring acceptance targets
 
 - Ingestion: API success, counts, S3 writes and last success; SNS email after

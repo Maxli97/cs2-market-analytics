@@ -1,0 +1,11 @@
+[Unit]
+Description=Run CS2 ops only during scheduled uptime
+
+[Timer]
+OnCalendar=*-*-* *:25:00 UTC
+AccuracySec=30s
+Persistent=false
+WakeSystem=false
+
+[Install]
+WantedBy=timers.target

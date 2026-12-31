@@ -377,3 +377,15 @@ schedule. The following describes a possible future deployment only.
   Group by exact name, window and direction. Preserve first-trigger evidence,
   suppress repeat endpoints and retain UTC discovery dates. The public V4
   snapshot and V2 session thresholds continue independently.
+
+## 2026-12-31 — Private operational controls
+
+- The owner approved isolation checks and deployment on the existing EC2
+  and private imports of aggregate billing and budget data. No extra spend,
+  IAM changes, paid APIs, notifications, public access or additional uptime.
+- Retain two local logical archive generations for analytics and two private
+  state copies on the existing volume. Rehearse on a socket-only disposable
+  cluster. No automated production restore or source deletion. Track off-volume
+  and full host recovery separately. See the [operating limits](V4_2.md).
+- Show authenticated billing observations independently of deterministic
+  estimates. Keep all private amounts, source files and backup artifacts out of Git.

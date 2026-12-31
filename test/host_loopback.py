@@ -34,12 +34,12 @@ async def check():
                 if element.HasField("exception"):
                     raise ValueError("Streamlit render failed")
                 if element.HasField("button"):
-                    for key in ("risk_open", "add_favorite", "manage_favorite"):
+                    for key in ("risk_open", "add_favorite", "manage_favorite", "ops_open"):
                         if element.button.id.endswith("-" + key):
                             found.add(key)
             if msg.WhichOneof("type") == "script_finished":
                 break
-        assert "risk_open" in found and {"add_favorite", "manage_favorite"} & found, found
+        assert {"risk_open", "ops_open"} <= found and {"add_favorite", "manage_favorite"} & found, found
         print("PASS loopback WebSocket displayed private controls")
     finally:
         closing = ws.close()

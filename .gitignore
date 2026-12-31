@@ -11,6 +11,10 @@ dashboard/catalog.zh.json
 project-ai.json
 project-ai.key
 project-ai.*.pending
+billing.json
+*.dump
+private-status.json
+backup.json
 .venv/
 venv/
 __pycache__/

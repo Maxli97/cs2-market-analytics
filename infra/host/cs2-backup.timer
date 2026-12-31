@@ -1,0 +1,11 @@
+[Unit]
+Description=Run CS2 backup only during scheduled uptime
+
+[Timer]
+OnCalendar=*-*-* 21:28:00 UTC
+AccuracySec=30s
+Persistent=false
+WakeSystem=false
+
+[Install]
+WantedBy=timers.target
