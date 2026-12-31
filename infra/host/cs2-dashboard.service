@@ -23,6 +23,7 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=/var/lib/cs2_dashboard
+ReadWritePaths=/var/lib/cs2-risk/preferences
 UMask=0077
 MemoryMax=1500M
 

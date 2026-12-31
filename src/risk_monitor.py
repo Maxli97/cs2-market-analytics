@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from dashboard.risk_links import TAGS, associate
 from dashboard.risk_prices import scan
 from dashboard.sql_tools import ReadOnlyTools
-from src import risk_calendar, risk_valve
+from src import risk_calendar, risk_journal, risk_valve
 
 
 ROOT = Path("/var/lib/cs2-risk")
@@ -139,6 +139,12 @@ def refresh(root, tools, now, download_fn=download):
             prices["linked"] = False
             print("catalog", type(exc).__name__)
     doc = dict(version=1, checked=now.isoformat(), news=news, calendar=calendar, prices=prices)
+    try:
+        doc["journal"] = risk_journal.publish(root, tools, doc, now, phase)
+    except Exception as exc:
+        # Keep collecting public data even if private state is busy or unavailable.
+        print("risk journal", type(exc).__name__)
+        doc["journal"] = "unavailable"
     raw = json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
     if len(raw) > MAX_BYTES:
         raise ValueError("Oversize risk report")
@@ -154,6 +160,8 @@ if __name__ == "__main__":
         report = read()
         if (not report or not timedelta(0) <= now - datetime.fromisoformat(report["checked"]) < timedelta(minutes=10)
                 or any(report[s]["status"] != "ok" for s in ("news", "calendar"))
+                or report.get("journal") != "ok"
+                or datetime.fromisoformat(risk_journal.latest(ROOT)[0]) != datetime.fromisoformat(report["checked"])
                 or not report["prices"]["linked"] or len(report["prices"]["coverage"]) != 10
                 or not all(any(r["window"] == window and r["status"] == "ok"
                                for r in report["prices"]["coverage"]) for window in ("6h", "1d"))
@@ -164,4 +172,5 @@ if __name__ == "__main__":
     print(report["checked"], *(f"{s}={report[s]['status']}/{len(report[s]['events'])}"
                                for s in ("news", "calendar")),
           "alerts", len(report["prices"]["alerts"]),
+          "journal", report["journal"],
           "coverage", [r["status"] for r in report["prices"]["coverage"]])

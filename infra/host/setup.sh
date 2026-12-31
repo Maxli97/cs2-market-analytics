@@ -98,6 +98,7 @@ chmod 0640 /etc/cs2/loader.env /etc/cs2/dashboard.env
 install -d -m 0750 -o cs2_loader -g cs2_loader /var/lib/cs2_loader/dbt
 install -m 0644 "$APP/warehouse/dbt/profiles.yml" /var/lib/cs2_loader/dbt/
 install -m 0755 "$APP/infra/host/run-etl.sh" /opt/cs2/run-etl.sh
+install -d -m 0700 -o cs2_dashboard -g cs2_dashboard /var/lib/cs2-risk /var/lib/cs2-risk/preferences
 install -m 0644 "$APP/infra/host/cs2-dashboard.service" /etc/systemd/system/
 install -m 0644 "$APP/infra/host/cs2-risk.service" "$APP/infra/host/cs2-risk.timer" /etc/systemd/system/
 systemctl daemon-reload

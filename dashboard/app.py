@@ -10,6 +10,7 @@ from dashboard.analytics_ui import render_rankings, render_trends
 from dashboard.display import display_rows, error_label, market_label, status_label, timestamp, tool_label
 from dashboard.item_names import item_label, search_items
 from dashboard.insights_ui import render_insights
+from dashboard.favorite_ui import shortcut
 from dashboard.project_ai import ProjectAI
 from dashboard.rankings import compare_markets
 from dashboard.risk_ui import render_center, render_entry
@@ -207,6 +208,7 @@ if previous not in names:
 selected = st.selectbox(t("饰品变体", "Item variant"), names, key="item_variant",
                         format_func=lambda name: item_label(name, lang))
 selected_label = item_label(selected, lang)
+shortcut(st, tools, selected, t)
 try:
     rows = read_tool("latest_prices", selected)
 except Exception:

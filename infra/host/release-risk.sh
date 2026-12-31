@@ -5,9 +5,10 @@ cd "$(dirname "$0")/../.."
 app=/opt/cs2/app
 py=/opt/cs2/venv/bin/python
 [[ $EUID == 0 && $PWD != "$app" && -f "$app/dashboard/app.py" ]]
-files=(src/risk_{calendar,monitor,valve}.py dashboard/risk_{links,prices,ui}.py
-       dashboard/risk_weapons.json dashboard/app.py)
-units=(cs2-risk.service cs2-risk.timer)
+files=(src/risk_{calendar,journal,valve}.py dashboard/risk_{links,prices}.py
+       dashboard/risk_weapons.json dashboard/{favorites,favorite_prices}.py src/risk_monitor.py
+       dashboard/{favorite_ui,risk_ui,app}.py)
+units=(cs2-risk.service cs2-risk.timer cs2-dashboard.service)
 reader() {
   runuser -u cs2_dashboard -- env -i PATH=/opt/cs2/venv/bin:/usr/bin:/bin \
     HOME=/var/lib/cs2_dashboard PYTHONPATH="$PWD" PGHOST=/var/run/postgresql \
@@ -15,7 +16,7 @@ reader() {
     "$py" -B -u -m "$@"
 }
 manifest() {
-  sha256sum "${files[@]}" infra/host/cs2-risk.{service,timer} test/host_risk.py
+  sha256sum "${files[@]}" infra/host/cs2-risk.{service,timer} infra/host/cs2-dashboard.service test/host_risk.py
 }
 health() {
   "$py" - <<'PY'
@@ -35,7 +36,7 @@ PY
 case ${1:-} in
   check)
     install -m 0640 -o root -g cs2_dashboard "$app/dashboard/catalog.zh.json" dashboard/
-    systemd-analyze verify infra/host/cs2-risk.service infra/host/cs2-risk.timer
+    systemd-analyze verify infra/host/cs2-risk.service infra/host/cs2-risk.timer infra/host/cs2-dashboard.service
     reader unittest discover -s test -p 'test_risk*.py'
     reader test.host_risk
     reader test.host_dashboard
@@ -45,6 +46,11 @@ case ${1:-} in
     ;;
   install)
     manifest | cmp - .risk-verified
+    # Protect any local dashboard unit overrides. Only the preferences directory is new.
+    sed '\|^ReadWritePaths=/var/lib/cs2-risk/preferences$|d' infra/host/cs2-dashboard.service |
+      cmp - <(sed '\|^ReadWritePaths=/var/lib/cs2-risk/preferences$|d' /etc/systemd/system/cs2-dashboard.service)
+    timer_active=0
+    systemctl is-active --quiet cs2-risk.timer && timer_active=1
     backup=$(mktemp -d /opt/cs2/risk-backup.XXXXXXXX)
     echo "Rollback files $backup"
     for file in "${files[@]}"; do
@@ -58,7 +64,7 @@ case ${1:-} in
     done
     rollback() {
       set +e
-      systemctl disable --now cs2-risk.timer
+      systemctl stop cs2-risk.timer
       for file in "${files[@]}"; do
         [[ ! -e $backup/$file ]] || cp -p "$backup/$file" "$app/$file"
       done
@@ -67,15 +73,18 @@ case ${1:-} in
       done
       systemctl daemon-reload
       systemctl restart cs2-dashboard
-      echo 'Restored previous app, risk timer disabled'
+      if [[ $timer_active == 1 ]]; then systemctl start cs2-risk.timer; fi
+      echo 'Restored previous app and timer state'
     }
     trap rollback ERR
+    if [[ $timer_active == 1 ]]; then systemctl stop cs2-risk.timer; fi
+    install -d -m 0700 -o cs2_dashboard -g cs2_dashboard /var/lib/cs2-risk /var/lib/cs2-risk/preferences
     for file in "${files[@]}"; do
       install -m 0644 "$file" "$app/$file.v4"
       mv -f "$app/$file.v4" "$app/$file"
       cmp "$file" "$app/$file"
     done
-    install -m 0644 infra/host/cs2-risk.{service,timer} /etc/systemd/system/
+    install -m 0644 infra/host/cs2-risk.{service,timer} infra/host/cs2-dashboard.service /etc/systemd/system/
     systemctl daemon-reload
     systemctl start cs2-risk.service
     (cd "$app" && reader src.risk_monitor --verify)
@@ -86,6 +95,8 @@ case ${1:-} in
       "$OLDPWD/test/host_risk.py" "$app/dashboard/app.py")
     systemctl restart cs2-dashboard
     health
+    pid=$(systemctl show -p MainPID --value cs2-dashboard)
+    awk '$5=="/var/lib/cs2-risk/preferences" && $6~/^rw(,|$)/ {ok=1} END {exit !ok}' "/proc/$pid/mountinfo"
     systemctl enable --now cs2-risk.timer
     systemctl is-active cs2-risk.timer
     systemctl is-active cs2-dashboard

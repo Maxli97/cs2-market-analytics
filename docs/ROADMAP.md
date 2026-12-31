@@ -128,6 +128,15 @@ User-approved extension beyond the original effort estimate. See the
 - [x] Bilingual in-app risk center with evidence and item drilldown.
 - [x] Verify restricted host performance, private UI and installed timer.
 
+## V4.1 — Private watchlist and alert review
+
+- [x] Persistent exact favorites with editable percentage, window, direction and cooldown.
+- [x] Independent restricted watchlist comparisons and cross-market grouping.
+- [x] Replay-safe alert history and daily UTC summary in both languages.
+- [ ] Validate against real market reads and the installed private dashboard.
+
+External delivery is deferred. No email, Telegram, or paid model calls.
+
 ## Monitoring acceptance targets
 
 - Ingestion: API success, counts, S3 writes and last success; SNS email after

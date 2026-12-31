@@ -22,6 +22,15 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### V4.1 · private favorites and alert journal candidate, 2026-12-31 UTC
+
+- Added persistent exact-variant rules, independent five-market comparisons,
+  directional grouping, persistent cooldowns, searchable daily history and
+  a bilingual UTC digest. [User and operating notes](docs/V4.md).
+- All 392 offline tests passed, including 27 new favorite, price, privacy
+  and journal tests. Both updated host scripts passed shell syntax checks.
+  Real host coverage, private controls and deployment remain to be checked.
+
 ### V4 phase one · private risk center release, 2026-12-31 UTC
 
 - Built the [risk center](docs/V4.md), joining Valve item notices and

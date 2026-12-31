@@ -1,7 +1,8 @@
-"""Bilingual, read-only risk center. The browser never initiates collection."""
+"""Bilingual risk center. All market reads use restricted tools or snapshots."""
 from datetime import date, datetime, timedelta, timezone
 
 from dashboard.display import market_label
+from dashboard import favorite_ui
 from dashboard.item_names import item_label
 from dashboard.risk_links import TAGS, examples, item_tags, related
 from dashboard.traffic import allow_rerun
@@ -67,6 +68,7 @@ def render_entry(st, lang, t):
                     if not stale and near and doc["calendar"]["status"] == "ok":
                         st.caption(_stage(near[0], now, t) + " · " + near[0]["title_" + lang])
                     st.caption(f"{note}　{_stamp(doc['checked'])} UTC")
+                    favorite_ui.highlight(st, t, now, doc)
                 if right.button(t("风险预警中心", "Risk center"), key="risk_open", use_container_width=True):
                     st.session_state["_risk_open"] = True
                     st.rerun()
@@ -211,11 +213,19 @@ def render_center(st, tools, lang, t, selected):
         if ok < 10:
             st.info(t(f"10 组市场与窗口中，{ok} 组有可用结果。缺失数据不计作平稳。",
                       f"{ok} of 10 market windows have data. Missing coverage is inconclusive."))
-        pages = {"news": t("Valve 公告", "Valve news"), "calendar": t("赛事日历", "Calendar"),
-                 "moves": t("价格异动", "Price moves")}
+        pages = {}
+        if favorite_ui.private(st):
+            pages.update(digest=t("每日摘要", "Daily summary"), favorites=t("我的自选", "Watchlist"),
+                         history=t("提醒历史", "Alert history"))
+            if doc.get("journal") != "ok":
+                st.warning(t("最新自选检查或历史记录不完整。", "The latest watchlist or history update is incomplete."))
+        pages.update(news=t("Valve 公告", "Valve news"), calendar=t("赛事日历", "Calendar"),
+                     moves=t("价格异动", "Price moves"))
         page = st.radio(t("查看", "View"), list(pages), key="risk_view", horizontal=True,
                         format_func=pages.get, label_visibility="collapsed")
-        if page == "moves":
+        if page in ("favorites", "digest", "history"):
+            favorite_ui.render(st, tools, page, lang, t, _open)
+        elif page == "moves":
             _moves(st, prices, news + doc["calendar"]["events"], lang, t)
         else:
             if page == "calendar":

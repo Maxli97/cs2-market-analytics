@@ -366,3 +366,14 @@ schedule. The following describes a possible future deployment only.
 - A bounded systemd job keeps the [V4 snapshot](V4.md) independent of browser
   sessions and ingestion. The original V2 threshold rules remain per session.
   Retain source receipts, publish atomically and alert in the private UI only.
+
+## 2026-12-31 — Private V4.1 preferences and journal
+
+- The approved single-owner pilot uses one persistent watchlist for private
+  tunnel sessions. Do not expose it on a future shared public listener.
+  Keep threshold preferences separate from the worker-owned alert archive.
+  No PostgreSQL write privilege, additional uptime or outbound delivery.
+- Use hourly 6h and 24h comparisons independent of top-mover selection.
+  Group by exact name, window and direction. Preserve first-trigger evidence,
+  suppress repeat endpoints and retain UTC discovery dates. The public V4
+  snapshot and V2 session thresholds continue independently.
