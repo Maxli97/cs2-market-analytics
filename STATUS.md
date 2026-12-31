@@ -21,7 +21,7 @@ them. Existing committed code and historical raw files were retained.
 
 ### Annual Dashboard integration and V3 comparison, 2026-12-31 UTC
 
-- The candidate reads the verified annual slices for one exact item and
+- The released dashboard reads verified annual slices for one exact item and
   overlays the paired rolling publication on matching dates. Trend controls
   include the fixed archive and up to 365 recent dates. V3 compares its
   longer replay against identical test origins from a separate 30-day refit.
@@ -31,19 +31,27 @@ them. Existing committed code and historical raw files were retained.
 - The first live comparison identified stale receipt labels on missing
   Steam volume samples. All 150 overlapping item-market dates for the
   reference variant had the same prices, coverage and volume. No receipt
-  mismatch occurred on reported values. Drop volume receipts for absent
-  counts and keep genuine zeroes. A bounded read view can now project prior
+  mismatch occurred on reported values. Volume receipts are now omitted
+  for missing counts and retained for zeroes. A bounded read view projects prior
   daily updates after they leave the live 30-day window. The revised
   host test verified real source references and both calendar selectors.
 - The first pass exactly reproduced the four archived eligibility and
   baseline results. At the original cutoff, 1-day pooled MAE grew 26.62%
   and 7-day MAE fell 2.46%. Matched median per-series percentage errors
   fell for both horizons. A second evaluation adds a symmetric sensitivity
-  check while preserving the untrimmed results. Deployment is pending.
+  check while preserving the untrimmed results. The two runs agreed on all
+  96 common aggregate values across four reports. At the full Dec 29 cutoff
+  the 1-day MAE grew 21.84% and 7-day MAE fell 7.21%. Direction accuracy
+  fell at both horizons. See [matched evaluation](docs/V3_YEAR_RESULTS.md).
 - The app now defers the annual lookup and forecast fitting on unrelated
   pages. Both 30-date and longer estimates are available for comparison.
-  The initial isolated checks passed for the two chart windows, retained
-  receipts, seven-day switching and English/Chinese labels.
+  Release `46a0179` passed 337 offline tests, 42 targeted host tests and
+  all five isolated host suites before installation. The verified installed
+  files matched the approved digest. The installed annual reader, corrected
+  receipts, fixed and rolling charts, horizon switch and both languages
+  passed Streamlit AppTest. Dashboard and Airflow stayed private and active.
+  A separate browser render checked 365 daily bars and 353/341 complete
+  replay dates on synthetic data. No new host or paid inference was used.
 
 ### One-year daily archive, verified 2026-12-31 UTC
 

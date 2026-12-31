@@ -110,7 +110,9 @@ The [V3 methodology and benchmark](V3.md) describe the two direct forecast
 horizons, baseline, robust change flags, and volume and spread screens.
 The private V3 release passed [host functional acceptance](../STATUS.md)
 on 2026-12-30. Forecast accuracy beyond persistence remains an open research
-question. The archived sample favored the baseline.
+question. The archived sample favored the baseline. The
+[annual comparison](V3_YEAR_RESULTS.md) passed host functional acceptance
+on Dec 31. It reports both horizon-specific errors and direction hit rates.
 
 **Total planned effort: 158 hours** (84 + 36 + 38), not recorded time spent.
 

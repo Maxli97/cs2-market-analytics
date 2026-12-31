@@ -92,6 +92,10 @@ Open **预测与分析 / Forecasts & analysis** after selecting an exact variant
 In a [1,000-variant archive replay](docs/V3.md#reproduce-the-archived-benchmark)
 the last-close baseline usually outperformed the price-only model.
 Forecasting functionality passed host checks. Predictive value remains unproven.
+The [annual history evaluation](docs/V3_YEAR_RESULTS.md) compares a 30-date
+refit with up to 365 dates on matching targets. For the original 1,000
+variants, pooled USD MAE rose 26.62% at one day and fell 2.46% at seven
+days. Both remained above the last-close baseline.
 
 ## Data Source
 
