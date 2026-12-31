@@ -4,6 +4,9 @@ Last verified: 2026-12-31 (UTC).
 
 ## Current phase
 
+Private V4 phase one passed isolated acceptance and installed-app checks on
+2026-12-31 UTC. The background risk monitor is enabled on the daytime host.
+
 V1 pilot functional acceptance passed on 2026-12-29. The AWS trial remains
 active on its original schedule. Three overnight cycles, the full provider
 import, opt-in OpenAI answers with citations, AI session controls and
@@ -19,7 +22,7 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### V4 phase one · private risk center candidate, 2026-12-31 UTC
+### V4 phase one · private risk center release, 2026-12-31 UTC
 
 - Built the [risk center](docs/V4.md), joining Valve item notices and
   tournament reminders with separate six-hour and daily price screens.
@@ -35,7 +38,22 @@ them. Existing committed code and historical raw files were retained.
   all ten market windows without extending the five-second statement limit.
   The isolated diagnostic checked percentages, catalog coverage and bilingual
   navigation. Corrected a separate Hand Wraps matching gap and added an exact
-  host assertion. Final candidate checks and installation remain pending.
+  host assertion. The final host cohort included 470 glove variants.
+- Release `35fc52b` matched the verified GitHub archive. The isolated host
+  passed 28 targeted tests, the new risk suite and the dashboard and annual
+  regression suites. All ten price windows were available. The integrated
+  refresh took 9.29 seconds. The V4 UI passed again using the installed
+  application and its own service snapshot, including navigation back to
+  the selected exact variant. Dashboard health passed on loopback only.
+- At 20:29 UTC the installed worker returned 209 six-hour flags using the
+  19:42 UTC batch and 167 Dec 30 close flags across 368 distinct variants.
+  Results are capped per market and window. Both matched Valve notices
+  were historical. The calendar returned 22 upcoming tournaments. The
+  new monitor's state directory used 352 KiB. No paid inference or external
+  alerts were enabled. This measurement is independent of billing.
+- The first service run succeeded. The hourly timer was active and enabled
+  with the next trigger at 21:14 UTC. Natural timer execution and the next
+  morning refresh were not yet observed during this release check.
 
 ### Annual Dashboard integration and V3 comparison, 2026-12-31 UTC
 

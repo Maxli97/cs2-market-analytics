@@ -15,6 +15,8 @@ The platform collects market data hourly. Streamlit and the optional AI
 assistant share bounded, read-only SQL tools over tested PostgreSQL data.
 The private [V3 analysis panel](docs/V3.md) compares liquidity, flags
 unusual price changes and evaluates experimental close forecasts.
+The [V4 risk center](docs/V4.md) monitors Valve item updates, upcoming
+tournaments, six-hour ask moves and daily closing-price anomalies.
 
 This project is developed as a Data Engineering portfolio
 project, with a focus on reliable data pipelines, cloud
@@ -96,6 +98,15 @@ The [annual history evaluation](docs/V3_YEAR_RESULTS.md) compares a 30-date
 refit with up to 365 dates on matching targets. For the original 1,000
 variants, pooled USD MAE rose 26.62% at one day and fell 2.46% at seven
 days. Both remained above the last-close baseline.
+
+### V4 phase one — Market risk center
+
+Open **风险预警中心 / Risk center** above the price search. The [private
+monitor](docs/V4.md) checks official Valve news and the BLAST tournament
+calendar. It shows reminders seven days and one day before an event, along
+with independently measured price moves. Select a matching catalog example
+to view prices. The source and time window help assess a possible connection.
+No model credit, external notification or trade is involved.
 
 ## Data Source
 

@@ -126,7 +126,7 @@ User-approved extension beyond the original effort estimate. See the
 - [x] Background six-hour and daily price checks across five markets.
 - [x] Event scope, catalog examples and time-bounded associations.
 - [x] Bilingual in-app risk center with evidence and item drilldown.
-- [ ] Verify restricted host performance, private UI and installed timer.
+- [x] Verify restricted host performance, private UI and installed timer.
 
 ## Monitoring acceptance targets
 
