@@ -79,7 +79,8 @@ class PriceRiskTests(TestCase):
                     self.assertIn(gate, sql)
             else:
                 self.assertEqual(sql, prices._CLOSES)
-                self.assertEqual(TODAY - DAY, params[1])
+                self.assertEqual(TODAY - DAY, params[-1])
+                self.assertGreater(sql.index("c.last_day=%s"), sql.index("FROM candidates c"))
                 self.assertIn("marts.candle_daily", sql)
                 self.assertIn("last_day=(statement_timestamp() AT TIME ZONE 'UTC')::date-1", sql)
 

@@ -59,7 +59,9 @@ SELECT counts.*,hits.* FROM (
 
 # Project the rolling receipt map only for the bounded shortlist. Looking up
 # the dated sources for every variant before ranking can exceed the reader's
-# statement timeout. Both stages see the same published revision.
+# statement timeout. Both stages see the same published revision. Check the
+# exact target after materialization. Pushing equality through the rolling
+# view produced repeated scans of the same market on the pilot.
 _CLOSES = """WITH candidates AS MATERIALIZED (
     SELECT market_hash_name,market_code,first_day,last_day,revision,
            request_id,wire_sha256,daily_sha256,received_at,samples,
@@ -69,8 +71,7 @@ _CLOSES = """WITH candidates AS MATERIALIZED (
         AS a(close numeric,valid integer)
     CROSS JOIN LATERAL jsonb_to_record(samples -> to_char(last_day,'YYYY-MM-DD'))
         AS b(close numeric,valid integer)
-    WHERE market_code=%s AND last_day=%s
-      AND last_day=(statement_timestamp() AT TIME ZONE 'UTC')::date-1
+    WHERE market_code=%s AND last_day < (statement_timestamp() AT TIME ZONE 'UTC')::date
       AND a.valid BETWEEN 2 AND 24 AND b.valid BETWEEN 2 AND 24
       AND a.close>=%s AND a.close<'Infinity'::numeric
       AND b.close>=%s AND b.close<'Infinity'::numeric AND abs(b.close-a.close)>=%s
@@ -80,7 +81,8 @@ SELECT c.*,s.lineage FROM candidates c CROSS JOIN LATERAL (
     SELECT lineage FROM marts.candle_daily d
     WHERE d.market_hash_name=c.market_hash_name AND d.market_code=c.market_code
       AND d.revision=c.revision LIMIT 1
-) s ORDER BY c.magnitude DESC,c.market_hash_name LIMIT 50"""
+) s WHERE c.last_day=%s AND c.last_day=(statement_timestamp() AT TIME ZONE 'UTC')::date-1
+ORDER BY c.magnitude DESC,c.market_hash_name LIMIT 50"""
 
 
 def _utc(stamp):
@@ -139,7 +141,7 @@ def _receipt(point):
 
 def _closes(tools, market, now):
     target = now.date() - _DAY
-    rows = tools._query(_CLOSES, (market, target, _FLOOR, _FLOOR, _FLOOR))
+    rows = tools._query(_CLOSES, (market, _FLOOR, _FLOOR, _FLOOR, target))
     alerts, tested = [], 0
     for row in rows:
         if row["last_day"] != target:

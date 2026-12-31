@@ -40,7 +40,7 @@ SELECT market_hash_name, array_remove(ARRAY[
      OR split_part(replace(market_hash_name,'StatTrak™ ',''),' (',1)=ANY(%s::text[]))
     THEN 'covert' END,
   CASE WHEN market_hash_name LIKE '★ %%' AND market_hash_name !~ ' (Gloves|Hand Wraps) [|]' THEN 'knife' END,
-  CASE WHEN market_hash_name ~ '^★ .* (Gloves|Hand Wraps) [|]' THEN 'glove' END,
+  CASE WHEN market_hash_name LIKE '★ %%' AND market_hash_name ~ ' (Gloves|Hand Wraps) [|]' THEN 'glove' END,
   CASE WHEN market_hash_name LIKE 'Charm | %%' OR market_hash_name LIKE 'Souvenir Charm | %%' THEN 'charm' END,
   CASE WHEN market_hash_name LIKE 'Souvenir %%' OR market_hash_name LIKE '%% Souvenir Package' THEN 'souvenir' END,
   CASE WHEN market_hash_name LIKE 'Patch | %%' THEN 'patch' END

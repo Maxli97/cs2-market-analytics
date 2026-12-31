@@ -155,6 +155,8 @@ if __name__ == "__main__":
         if (not report or not timedelta(0) <= now - datetime.fromisoformat(report["checked"]) < timedelta(minutes=10)
                 or any(report[s]["status"] != "ok" for s in ("news", "calendar"))
                 or not report["prices"]["linked"] or len(report["prices"]["coverage"]) != 10
+                or not all(any(r["window"] == window and r["status"] == "ok"
+                               for r in report["prices"]["coverage"]) for window in ("6h", "1d"))
                 or any(r["status"] == "error" for r in report["prices"]["coverage"])):
             raise SystemExit("Risk snapshot failed release checks")
     else:

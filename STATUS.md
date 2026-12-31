@@ -30,7 +30,12 @@ them. Existing committed code and historical raw files were retained.
   snapshot round-trip used real feeds and a stub price reader. The pinned
   game's 107 Covert weapon rules covered all 892 non-souvenir Covert weapon
   variants in the verified local catalog.
-- Isolated database and Streamlit checks and installation remain pending.
+- Initial host testing returned all five six-hour markets but timed out on
+  daily checks. Moving the date equality after the bounded shortlist restored
+  all ten market windows without extending the five-second statement limit.
+  The isolated diagnostic checked percentages, catalog coverage and bilingual
+  navigation. Corrected a separate Hand Wraps matching gap and added an exact
+  host assertion. Final candidate checks and installation remain pending.
 
 ### Annual Dashboard integration and V3 comparison, 2026-12-31 UTC
 

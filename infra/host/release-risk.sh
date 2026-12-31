@@ -79,6 +79,11 @@ case ${1:-} in
     systemctl daemon-reload
     systemctl start cs2-risk.service
     (cd "$app" && reader src.risk_monitor --verify)
+    (cd "$app" && runuser -u cs2_dashboard -- env -i PATH=/opt/cs2/venv/bin:/usr/bin:/bin \
+      HOME=/var/lib/cs2_dashboard PYTHONPATH="$app" PGHOST=/var/run/postgresql \
+      PGUSER=cs2_dashboard PGDATABASE=cs2 AWS_EC2_METADATA_DISABLED=true \
+      "$py" -B -c 'import runpy,sys; runpy.run_path(sys.argv[1])["check_ui"](sys.argv[2])' \
+      "$OLDPWD/test/host_risk.py" "$app/dashboard/app.py")
     systemctl restart cs2-dashboard
     health
     systemctl enable --now cs2-risk.timer

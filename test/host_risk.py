@@ -44,6 +44,8 @@ def check():
             assert total > 0 and all(category in tags for tags in item_tags(tools, names).values())
         name = "Sticker | FURIA | Singapore 2026"
         assert "sticker" in item_tags(tools, [name])[name]
+        wraps = "★ Hand Wraps | Leather (Field-Tested)"
+        assert item_tags(tools, [wraps])[wraps] == ["glove"]
         assert examples(tools, {"tags": ["sticker"], "scope": "Singapore 2026"})[0] > 0
         for row in doc["prices"]["alerts"]:
             assert abs((float(row["current"]) / float(row["previous"]) - 1) * 100 - row["change_pct"]) < 1e-7
@@ -51,8 +53,8 @@ def check():
         check_ui()
 
 
-def check_ui():
-    script = Path(__file__).resolve().parents[1] / "dashboard" / "app.py"
+def check_ui(script=None):
+    script = script or Path(__file__).resolve().parents[1] / "dashboard" / "app.py"
     with patch("dashboard.project_ai.ProjectAI._request") as model, patch("dashboard.research.model_route") as route:
         app = AppTest.from_file(str(script), default_timeout=45).run()
         assert not app.exception
