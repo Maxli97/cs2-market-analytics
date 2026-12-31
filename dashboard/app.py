@@ -204,10 +204,14 @@ except Exception:
     st.info(t("商品信息已加载，报价暂不可用。请稍后刷新。", "Item details are available. Refresh later for quotes."))
     stop_item_view()
 
-market_tab, trend_tab, rank_tab, insight_tab, history_tab, assistant_tab, watch_tab = st.tabs([
-    t("市场概览", "Market overview"), t("K 线与趋势", "Candles & trends"), t("市场排行", "Rankings"),
-    t("预测与分析", "Forecasts & analysis"),
-    t("历史价格", "Observation history"), t("研究助手", "Research assistant"), t("价格提醒", "Price alerts")])
+sections = [("市场概览", "Market overview"), ("K 线与趋势", "Candles & trends"), ("市场排行", "Rankings"),
+            ("预测与分析", "Forecasts & analysis"), ("历史价格", "Observation history"),
+            ("研究助手", "Research assistant"), ("价格提醒", "Price alerts")]
+labels = [t(*pair) for pair in sections]
+if "workspace_tab" in state and state["workspace_tab"] not in labels:
+    state["workspace_tab"] = next((t(*pair) for pair in sections if state["workspace_tab"] in pair), labels[0])
+market_tab, trend_tab, rank_tab, insight_tab, history_tab, assistant_tab, watch_tab = st.tabs(
+    labels, key="workspace_tab", on_change="rerun")
 with market_tab:
     st.subheader(selected_label)
     if lang == "zh":
@@ -320,7 +324,7 @@ with history_tab:
         st.warning(t("主日线及原生日线暂不可用。", "Primary and native history are unavailable."))
 
 archive = []
-if primary and series:
+if primary and series and (trend_tab.open or insight_tab.open):
     try:
         slices = read_tool("annual_history", selected)
         if slices:
@@ -340,8 +344,11 @@ if primary and series:
 with trend_tab:
     render_trends(tools, selected, series, lang, t, primary, archive)
 
-with insight_tab:
-    render_insights(selected, rows, primary, series, tools, lang, t)
+# No annual training on guest search, AI or alert reruns. Leave the alert
+# fragment connected even while the user inspects a different tab.
+if insight_tab.open:
+    with insight_tab:
+        render_insights(selected, rows, primary, series, tools, lang, t)
 
 with rank_tab:
     render_rankings(tools, lang, t)

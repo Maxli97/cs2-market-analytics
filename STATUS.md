@@ -40,6 +40,10 @@ them. Existing committed code and historical raw files were retained.
   and 7-day MAE fell 2.46%. Matched median per-series percentage errors
   fell for both horizons. A second evaluation adds a symmetric sensitivity
   check while preserving the untrimmed results. Deployment is pending.
+- The app now defers the annual lookup and forecast fitting on unrelated
+  pages. Both 30-date and longer estimates are available for comparison.
+  The initial isolated checks passed for the two chart windows, retained
+  receipts, seven-day switching and English/Chinese labels.
 
 ### One-year daily archive, verified 2026-12-31 UTC
 

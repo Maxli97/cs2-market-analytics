@@ -59,7 +59,10 @@ def check_ui():
         assert app.checkbox(key="use_project_ai").disabled
 
     clean()
+    assert not any(widget.key == "v3_market" for widget in app.selectbox)
     app.text_input(key="item_search").set_value(ITEM).run()
+    app.session_state["workspace_tab"] = "K 线与趋势"
+    app.run()
     app.selectbox(key="trend_days_candles").select(365).run()
     clean()
     def dates(column):
@@ -75,6 +78,8 @@ def check_ui():
     app.selectbox(key="trend_days_provider").select(365).run()
     clean()
     assert dates("有效日价（USD）")[1] == str(datetime.now(timezone.utc).date()-DAY)
+    app.session_state["workspace_tab"] = "预测与分析"
+    app.run()
     app.selectbox(key="v3_market").select("buff").run()
     assert any("MAE 降幅" in table.value.columns for table in app.dataframe)
     app.radio(key="v3_replay").set_value(7).run()

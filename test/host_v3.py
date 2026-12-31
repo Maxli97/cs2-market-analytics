@@ -101,6 +101,8 @@ def check_ui():
     healthy()
     app.text_input(key="item_search").set_value(ITEM).run()
     assert app.selectbox(key="item_variant").value == ITEM
+    app.session_state["workspace_tab"] = "预测与分析"
+    app.run()
     app.selectbox(key="v3_market").select("buff").run()
     healthy()
     assert len(app.radio(key="v3_replay").options) == 2

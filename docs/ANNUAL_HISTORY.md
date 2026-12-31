@@ -1,9 +1,10 @@
 # Frozen annual daily archive
 
 This one-off archive covers 2025-12-30 through 2026-12-29 inclusive (UTC).
-It does not change the existing dashboard, forecasting window, daily refresh,
-hourly observations or raw S3 ingestion. No forecast model is trained by the
-import.
+The dashboard can show the exact frozen year separately from its current
+365-date window. The [V3 model](V3.md) fits on demand using the current
+window. The archive import does not run predictions or modify the daily
+refresh, hourly observations or raw S3 ingestion.
 
 ## Input and retention
 
