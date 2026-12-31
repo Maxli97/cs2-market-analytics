@@ -133,7 +133,7 @@ User-approved extension beyond the original effort estimate. See the
 - [x] Persistent exact favorites with editable percentage, window, direction and cooldown.
 - [x] Independent restricted watchlist comparisons and cross-market grouping.
 - [x] Replay-safe alert history and daily UTC summary in both languages.
-- [ ] Validate against real market reads and the installed private dashboard.
+- [x] Validate against real market reads and the installed private dashboard.
 
 External delivery is deferred. No email, Telegram, or paid model calls.
 

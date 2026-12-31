@@ -108,6 +108,14 @@ with independently measured price moves. Select a matching catalog example
 to view prices. The source and time window help assess a possible connection.
 No model credit, external notification or trade is involved.
 
+### V4.1 — Private favorites and alert review
+
+Choose a variant and click **☆ 加入自选 / Add favorite** to save a 6h or
+24h percentage rule. The [risk center](docs/V4.md) groups same-direction
+market moves, keeps historical trigger evidence, and summarizes each UTC
+day. Private pilot sessions share one watchlist. The worker checks all
+favorites independently of the market-wide rankings.
+
 ## Data Source
 
 **Primary Source:** OpenSkin v1 API

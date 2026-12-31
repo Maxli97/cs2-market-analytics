@@ -4,6 +4,10 @@ Last verified: 2026-12-31 (UTC).
 
 ## Current phase
 
+Private V4.1 passed isolated and installed acceptance on 2026-12-31 UTC.
+The private pilot now supports shared favorites, percentage rules, persistent
+in-app alert history and daily review without additional cloud resources.
+
 Private V4 phase one passed isolated acceptance and installed-app checks on
 2026-12-31 UTC. The background risk monitor is enabled on the daytime host.
 
@@ -22,7 +26,7 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### V4.1 · private favorites and alert journal candidate, 2026-12-31 UTC
+### V4.1 · private favorites and alert journal release, 2026-12-31 UTC
 
 - Added persistent exact-variant rules, independent five-market comparisons,
   directional grouping, persistent cooldowns, searchable daily history and
@@ -36,7 +40,23 @@ them. Existing committed code and historical raw files were retained.
   definition before any replacement. Use a dedicated preferences drop-in
   and recheck the installed mount instead of replacing the unit.
 - Before the upgrade, the original V4 timer completed naturally at 21:14
-  and 22:14 UTC with all ten price screens. V4.1 installation pending.
+  and 22:14 UTC with all ten price screens. The last pre-upgrade timer
+  activation was 23:14 UTC.
+- The verified `aa51bd0` release passed another 55 host tests, the 100-item
+  comparison (0.074 seconds, same usable counts), a live threshold trigger
+  and same-batch replay in an isolated store. The bilingual flow passed add,
+  edit, preview, new session, pause, digest, history and removal checks.
+  Dashboard access and annual regressions passed. No production favorite
+  was added. The owner-authorized pilot uses one shared, private list.
+- The original unit was preserved. Only the dedicated preferences directory
+  was added to dashboard write access. Verified the live mount, loopback
+  listener, Streamlit WebSocket controls, service health and enabled timer.
+  Installed execution at 23:16 UTC and a same-hour repeat both produced
+  371 raw screen hits, 365 grouped market alerts, 359 variants and six
+  same-direction multi-market groups. The UTC digest counted one checked
+  hour. The initial journal used 480 KiB. The full monitor directory used
+  864 KiB after replay. The next automatic run of the upgraded worker and
+  overnight restart have not yet been observed. No billing claim is inferred.
 
 ### V4 phase one · private risk center release, 2026-12-31 UTC
 
