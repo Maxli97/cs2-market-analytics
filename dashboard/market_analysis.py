@@ -23,13 +23,13 @@ def panel(item, candles, native, today):
     for rows in (candles, native):
         if len(rows) > len(MARKETS) or any(r["market_hash_name"] != item for r in rows):
             raise ValueError("Expected a single exact item")
-    bars = candle_trends(candles, 30, as_of=today)
+    bars = candle_trends(candles, 365, as_of=today)
     volumes = {}
     if candles and native:
         keys = ("first_day", "last_day", "revision")
         if any(candles[0][k] != native[0][k] for k in keys):
             raise ValueError("Daily sources do not have a common publication")
-        for row in daily_trends(native, "provider", 30, as_of=today):
+        for row in daily_trends(native, "provider", 365, as_of=today):
             # The API describes traded units only for Steam. Other markets
             # can return undocumented counts, which stay in the raw view.
             if row["market_code"] == "steam":
@@ -48,8 +48,8 @@ def panel(item, candles, native, today):
 
 def validate_series(points):
     """Require explicit holes. A positional lag must equal its calendar lag."""
-    if not 1 <= len(points) <= 30:
-        raise ValueError("Expected 1–30 UTC candles")
+    if not 1 <= len(points) <= 365:
+        raise ValueError("Expected 1–365 UTC candles")
     first = points[0]
     keys = ("market_hash_name", "market_code", "revision")
     if (first.get("market_code") not in MARKETS or not first.get("market_hash_name")
@@ -108,7 +108,7 @@ def liquidity(item, quotes, markets):
             if points[0]["market_hash_name"] != item or points[0]["market_code"] != market:
                 raise ValueError("Mismatched activity")
         reported = [p["volume"] for p in points[-7:] if p.get("volume") is not None]
-        matched = [(float(abs(p["change_1d_pct"])), p["volume"]) for p in points
+        matched = [(float(abs(p["change_1d_pct"])), p["volume"]) for p in points[-30:]
                    if p.get("volume") is not None and p.get("change_1d_pct") is not None]
         association = None
         if len(matched) >= 10:

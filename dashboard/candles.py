@@ -52,7 +52,7 @@ def candle_trends(rows, days, *, as_of=None):
 
 def compare_daily(points, provider_rows):
     """Left join the independent native series by market and exact UTC date."""
-    native = daily_trends(provider_rows, "provider", 30)
+    native = daily_trends(provider_rows, "provider", 365)
     matches = {(p["market_code"], p["price_date"]): p for p in native if p["price"] is not None}
     item = provider_rows[0].get("market_hash_name") if provider_rows else None
     compared = []

@@ -332,3 +332,19 @@ schedule. The following describes a possible future deployment only.
   storage permits checks of counts, source identity, bar feasibility,
   stored data digests and continuity of planned requests. Raw hourly
   responses are intentionally unavailable for subsequent replay.
+
+## 2026-12-31 — Annual V3 training and matched evaluation
+
+- Reuse the verified year archive. Retrieve at most 33 rows for an exact
+  variant and require all 32 slices, both sources and five markets. A
+  separate verified live publication replaces all overlapping calendar
+  dates, including gaps. Do not blend versions or transfer missing quotes
+  between sources. Keep request lineage per sample.
+- Fit the same direct ridge model and last-close baseline for 1 and 7 days.
+  Compare long and short histories on identical origins and targets as
+  well as showing full walk-forward diagnostics. Model fitting is on demand.
+  Do not report the difference between unrelated evaluation windows as skill.
+- Reproduce the initial two 500-variant cohorts on the original Dec 28
+  cutoff without changing their final 30 prices. Run a second comparison
+  on Dec 29 using the entire fixed archive and the production Steam volume
+  rules. Historical revisions may include data added after the replay dates.

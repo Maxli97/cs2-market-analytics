@@ -12,6 +12,7 @@ from dashboard.rankings import rankings
 from dashboard.research import analytic_table, percentage, trend_table
 from dashboard.sql_tools import exact_amount
 from dashboard.trends import daily_trends
+from dashboard.year_history import frozen_pair
 from src.openskin_bulk import MARKETS
 
 
@@ -45,7 +46,7 @@ def _plot(points, t):
     }, use_container_width=True)
 
 
-def render_trends(tools, selected, provider_rows, lang, t, candle_rows):
+def render_trends(tools, selected, provider_rows, lang, t, candle_rows, archive):
     st.subheader(t("价格趋势", "Price trends"))
     first, second, third = st.columns([2, 1, 1])
     sources = {"candles": t("主日线 · 小时价格汇总", "Primary · Hourly rollup"),
@@ -55,11 +56,20 @@ def render_trends(tools, selected, provider_rows, lang, t, candle_rows):
                              format_func=sources.get, key="trend_source")
     primary = source == "candles"
     provider = source != "observed"
-    days = third.selectbox(t("趋势范围", "Trend window"), [7, 14, 30] if provider else [7, 14, 30, 90, 365],
-                           index=2, key="trend_days_" + source,
-                           format_func=lambda d: t(f"{d} 天", f"{d} days"))
+    options = [7, 14, 30]
+    if not provider or archive:
+        options += [90, 180, 365]
+    if provider and archive:
+        options.append("archive")
+    window = third.selectbox(t("趋势范围", "Trend window"), options, index=2, key="trend_days_" + source,
+                             format_func=lambda d: t("固定年档 · 365 天", "Frozen year · 365 days")
+                             if d == "archive" else t(f"近 {d} 天", f"Last {d} days"))
+    frozen = window == "archive"
+    days = 365 if frozen else window
     today = datetime.now(timezone.utc).date()
     try:
+        if frozen:
+            candle_rows, provider_rows = frozen_pair(selected, archive)
         if primary:
             points = candle_trends(candle_rows, days, as_of=today)
         else:
@@ -95,7 +105,10 @@ def render_trends(tools, selected, provider_rows, lang, t, candle_rows):
                          f"Primary revision {end['revision']} · Final date {end['valid']} / 24 valid hours")
     st.caption(t(f"{period}　·　有效天数 {coverage}　·　{source_label}",
                  f"{period}　·　Valid dates {coverage}　·　{source_label}"))
-    if provider:
+    if frozen:
+        st.caption(t("此处只展示回填时的固定年档。预测使用更新后的日线，日期重叠时以新版本为准。",
+                     "Frozen archive only. Forecasts use the newer publication on overlapping dates."))
+    elif provider:
         lag = (today - end["price_date"]).days - 1
         st.caption(t("主日线和原生日线每日 08:15（UTC−7）开始更新，完成核验后同步发布。",
                      "The daily refresh starts at 08:15 UTC−7. Both series publish together after checks."))

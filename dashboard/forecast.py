@@ -100,8 +100,8 @@ def score(pairs):
     return result
 
 
-def forecast(points, horizon, today):
-    """Reconstruct each historical origin from the current revision, then fit at the end."""
+def forecast(points, horizon, today, *, origins=None):
+    """Replay, then refit at the end. An optional origin set limits scoring, never training."""
     if type(horizon) is not int or horizon not in HORIZONS or type(today) is not date:
         raise ValueError("Expected a 1- or 7-day horizon and a UTC date")
     validate_series(points)
@@ -110,6 +110,10 @@ def forecast(points, horizon, today):
     features = _features(points)
     pairs = []
     for i in range(len(points) - horizon):
+        if origins is not None and points[i]["price_date"] not in origins:
+            continue
+        if points[i + horizon]["close"] is None:
+            continue
         row = _at(points, features, i, horizon)
         target = points[i + horizon]
         if row["estimate"] is not None and target["close"] is not None:
@@ -122,3 +126,22 @@ def forecast(points, horizon, today):
     elif current["estimate"] is not None and len(pairs) < MIN_TEST:
         current.update(reason="evaluation", estimate=None)
     return {"horizon": horizon, "current": current, "scores": score(pairs), "pairs": pairs}
+
+
+def compare_windows(points, horizon, today, *, full_replay=True):
+    """The original 30-date model and the longer model share the same corrected tail."""
+    short = forecast(points[-30:], horizon, today)
+    origins = {p["origin"] for p in short["pairs"]}
+    long = (forecast(points, horizon, today, origins=None if full_replay else origins)
+            if len(points) > 30 else short)
+    common = [p for p in long["pairs"] if p["origin"] in origins]
+    keys = ("origin", "target", "origin_close", "actual", "origin_request", "target_request")
+    if len(common) != len(short["pairs"]) or any(
+            any(a[k] != b[k] for k in keys) for a, b in zip(short["pairs"], common)):
+        raise ValueError("Historical evaluation targets are not matched")
+    return {"long": long, "short": short, "common": common, "common_scores": score(common)}
+
+
+def reduction(old, new):
+    """Positive is a reduction in error. A zero denominator has no relative change."""
+    return None if not old else (old - new) * 100 / old

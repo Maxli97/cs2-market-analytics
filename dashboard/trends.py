@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from statistics import stdev
 
 from src.openskin_bulk import MARKETS
+from dashboard.year_history import LABEL as ANNUAL_LABEL
 
 
 LOOKBACK_DAYS = 29  # MA30 includes the current point and 29 previous UTC dates.
@@ -15,7 +16,8 @@ _RECEIPT = ("request_id", "wire_sha256", "received_at", "daily_sha256")
 def daily_lineage(row):
     """Expand effective UTC dates independently of the visible chart window."""
     first, last = row["first_day"], row["last_day"]
-    if not 0 <= (last - first).days < 30:
+    annual = row.get("archive_label") == ANNUAL_LABEL
+    if not 0 <= (last - first).days < (365 if annual else 30):
         raise ValueError("Invalid lineage window")
     changes = row.get("lineage")
     fields = _RECEIPT if "daily_sha256" in row else _RECEIPT[:3]
@@ -36,6 +38,11 @@ def daily_lineage(row):
                 or (receipt[3] is not None and not isinstance(receipt[3], str))):
             raise ValueError("Invalid daily receipt")
         schedule[start] = dict(zip(_RECEIPT, receipt))
+    if annual:
+        # The merged archive maps receipts to exact dates, not to intervals.
+        # Never attribute a gap to the preceding receipt.
+        return {first + i * _DAY: schedule.get(first + i * _DAY, dict.fromkeys(fields))
+                for i in range((last-first).days + 1)}
     result = {}
     day = first
     for start in sorted(schedule):
@@ -67,9 +74,10 @@ def _provider(rows, today):
     for row in rows:
         market = row["market_code"]
         first, last, revision = row.get("first_day"), row.get("last_day"), row.get("revision")
+        limit = 365 if row.get("archive_label") == ANNUAL_LABEL else 30
         if (type(first) is not date or type(last) is not date or last >= today
-                or not 0 <= (last - first).days < 30 or type(revision) is not int or revision < 1):
-            raise ValueError("Expected a completed provider revision covering 1–30 UTC dates")
+                or not 0 <= (last - first).days < limit or type(revision) is not int or revision < 1):
+            raise ValueError("Expected a closed revision within its validated date range")
         if snapshot != (first, last, revision):
             raise ValueError("Cannot combine different provider snapshots")
         if market in series or not isinstance(row.get("samples"), dict):

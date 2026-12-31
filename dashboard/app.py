@@ -16,6 +16,7 @@ from dashboard.research import answer, daily_table, explanation_topic, provider_
 from dashboard.sql_tools import ReadOnlyTools, exact_amount
 from dashboard.traffic import allow_rerun
 from dashboard.watch import render_watch
+from dashboard.year_history import extend_pair
 
 
 state = st.session_state
@@ -318,8 +319,23 @@ with history_tab:
     except Exception:
         st.warning(t("主日线及原生日线暂不可用。", "Primary and native history are unavailable."))
 
+archive = []
+if primary and series:
+    try:
+        slices = read_tool("annual_history", selected)
+        if slices:
+            primary, series = extend_pair(selected, slices, primary, series)
+            archive = slices
+    except Exception:
+        st.info(t("年档暂不可用，趋势和回测沿用已核验的近 30 天数据。",
+                  "Annual archive unavailable. Trends and replays use the verified 30-day window."))
+    if archive and primary[0]["uncovered_days"]:
+        gap = primary[0]["uncovered_days"]
+        st.info(t(f"年档和滚动窗口间有 {gap} 天未覆盖，日期已留空。",
+                  f"{gap} dates between the archive and rolling window remain empty."))
+
 with trend_tab:
-    render_trends(tools, selected, series, lang, t, primary)
+    render_trends(tools, selected, series, lang, t, primary, archive)
 
 with insight_tab:
     render_insights(selected, rows, primary, series, tools, lang, t)

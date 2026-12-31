@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import streamlit as st
 
 from dashboard.display import market_label, status_label, timestamp
-from dashboard.forecast import HORIZONS, forecast
+from dashboard.forecast import HORIZONS, compare_windows, reduction
 from dashboard.insight_charts import anomaly_chart, backtest_chart
 from dashboard.item_names import item_label
 from dashboard.market_analysis import anomalies, liquidity, panel
@@ -65,8 +65,37 @@ def _forecast_card(report, t):
             st.caption(t("尚无可比较的回测日。", "No comparable test dates yet."))
 
 
+def _paired_table(trials, t):
+    st.markdown(t("#### 增加历史后，误差降低了吗？", "#### Did more history reduce error?"))
+    rows = []
+    for h, trial in trials.items():
+        short, long = trial["short"]["scores"], trial["common_scores"]
+        if not long:
+            continue
+        rows.append({
+            t("周期", "Horizon"): _label(h, t),
+            t("相同目标日", "Matched dates"): long["count"],
+            t("30 天 MAE", "30d MAE"): _number(short["model_mae"]),
+            t("长历史 MAE", "Long MAE"): _number(long["model_mae"]),
+            t("MAE 降幅", "MAE reduction"): _pct(reduction(short["model_mae"], long["model_mae"])),
+            t("30 天 RMSE", "30d RMSE"): _number(short["model_rmse"]),
+            t("长历史 RMSE", "Long RMSE"): _number(long["model_rmse"]),
+            t("RMSE 降幅", "RMSE reduction"): _pct(reduction(short["model_rmse"], long["model_rmse"])),
+            t("不变基线 MAE", "Persistence MAE"): _number(long["baseline_mae"]),
+        })
+    if rows:
+        _table(rows)
+    else:
+        st.info(t("近 30 天没有可配对的测试日，不能计算改善幅度。", "No matched test dates in the last 30 days."))
+    st.caption(t("固定同一市场、商品、起点和目标日，仅改变可用历史。降幅为正表示误差变小，负值表示变大。"
+                 "30 天误差为零时不计算百分比。这里的配对天数通常少于下方的全历史回测。",
+                 "Only the available history changes. A positive reduction means less error, a negative one more. "
+                 "No percentage is computed for zero prior error. Matched dates are a subset of the full replay."))
+
+
 def _forecasts(points, now, t):
-    reports = {h: forecast(points, h, now.date()) for h in HORIZONS}
+    trials = {h: compare_windows(points, h, now.date()) for h in HORIZONS}
+    reports = {h: trial["long"] for h, trial in trials.items()}
     end = points[-1]
     st.caption(t(f"数据截至 {end['price_date']} UTC · 有效小时 {end['valid']} / 24 · 查询于 {now:%Y-%m-%d %H:%M} UTC",
                  f"Data through {end['price_date']} UTC · Valid hours {end['valid']} / 24 · Checked {now:%Y-%m-%d %H:%M} UTC"))
@@ -78,7 +107,9 @@ def _forecasts(points, now, t):
                  "Experimental estimates from the last daily close. The current UTC day is already in progress. "
                  "No intraday prices enter the model. Percentage changes are relative to the last close."))
 
-    st.markdown(t("#### 逐日回测 · 越低越好", "#### Walk-forward errors · Lower is better"))
+    if len(points) > 30:
+        _paired_table(trials, t)
+    st.markdown(t("#### 全历史逐日回测 · 误差越低越好", "#### Full walk-forward replay · Lower error is better"))
     scores = []
     for h, report in reports.items():
         s = report["scores"]
@@ -102,7 +133,13 @@ def _forecasts(points, now, t):
         h = st.radio(t("查看回测", "Inspect replay"), available, horizontal=True,
                      format_func=lambda x: _label(x, t), key="v3_replay")
         pairs = reports[h]["pairs"]
-        data, spec = backtest_chart(pairs, t)
+        if len(pairs) > 30:
+            count = st.select_slider(t("图中回测点数", "Plotted test dates"),
+                                     options=sorted({30, min(90, len(pairs)), len(pairs)}),
+                                     value=len(pairs), key=f"v3_chart_count_{h}")
+        else:
+            count = len(pairs)
+        data, spec = backtest_chart(pairs[-count:], t)
         st.vega_lite_chart(data, spec, width="stretch")
         with st.expander(t("逐日预测与实际收盘", "Forecasts and realized closes")):
             _table([{
@@ -121,10 +158,10 @@ def _forecasts(points, now, t):
                    "两个周期独立拟合岭回归，每次只训练目标日已经结束的样本，分别比较预测价与实际收盘价。",
                    "Two separate ridge regressions use the last daily log return, three-day mean return and "
                    "sample volatility, plus daily volume when complete. Each fit uses only labels already closed at its origin."))
-        st.caption(t("这里使用当前版本的 30 天历史回放，可能包含后来补齐的价格。7 天回测的区间可能重叠，最多仅 6 个测试日。"
-                     "少量结果无法证明未来预测能力。覆盖不足 24 小时的收盘价取最后一个有效小时。",
-                     "This replay uses the latest 30-day revision and can include corrections. Seven-day tests overlap "
-                     "and have at most six dates. These samples cannot establish future performance. Partial days use the last valid hour."))
+        st.caption(t("最多使用 365 个自然日。以最新发布数据覆盖年档重叠日期，可能包含事后修正。"
+                     "7 天目标区间可能重叠。未满 24 小时的日线取最后一个有效小时。历史表现无法保证未来效果。",
+                     "Up to 365 calendar days. The latest publication replaces overlapping archive dates and may include "
+                     "late corrections. Seven-day targets overlap. Partial days use the last valid hour. Historical results may not persist."))
 
 
 def _detail(row, kind, t):

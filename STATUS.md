@@ -19,6 +19,17 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
+### Annual Dashboard integration and V3 comparison, 2026-12-31 UTC
+
+- The candidate reads the verified annual slices for one exact item and
+  overlays the paired rolling publication on matching dates. Trend controls
+  include the fixed archive and up to 365 recent dates. V3 compares its
+  longer replay against identical test origins from a separate 30-day refit.
+- The initial 1,000-variant archive was identified and its checksum and
+  membership were verified locally. All 334 offline tests passed, including
+  calendar, provenance, future-price perturbation and matched-target checks.
+  The host benchmark and activation are pending.
+
 ### One-year daily archive, verified 2026-12-31 UTC
 
 - The agreed calendar is Dec 30 2025 to Dec 29 2026 inclusive. Reuse
