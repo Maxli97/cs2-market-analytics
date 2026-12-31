@@ -85,3 +85,36 @@ set of non-overlapping slices. For each stored day, read the dated
 A complete set of requests is not evidence that all marketplaces supplied
 365 observations for each variant. Check missing dates and per-candle hour
 counts before using an annual series.
+
+## Verified publication
+
+The manual run completed on 2026-12-31 at 01:44 UTC. See [STATUS.md](../STATUS.md)
+for coverage and reconciliation results. The label is
+`daily_20251230_20261229_v1`. The following example is for a restricted
+reader connection with the project's publication and timeout checks.
+Bind the original market name and a supported market code as parameters.
+
+```sql
+SELECT kind, first_day, last_day, samples, request_id, wire_sha256,
+       received_at, daily_sha256, lineage
+FROM marts.annual_daily
+WHERE label = 'daily_20251230_20261229_v1'
+  AND market_hash_name = %s AND market_code = %s
+ORDER BY kind, first_day LIMIT 8;
+```
+
+At most seven slices exist per market and variant under this plan. To
+inspect market-level coverage without scanning all sample values, the
+loader can read the audit summary.
+
+```sql
+SELECT m.key AS market, k.key AS source,
+       k.value->>'first' AS first_date, k.value->>'last' AS last_date,
+       k.value->>'distinct_dates' AS dates_reported,
+       k.value->>'reported' AS item_days, k.value->>'positive' AS valid_item_days
+FROM provider.annual_run r
+CROSS JOIN LATERAL jsonb_each(r.audit->'markets') m
+CROSS JOIN LATERAL jsonb_each(m.value) k
+WHERE r.label = 'daily_20251230_20261229_v1' AND r.finished_at IS NOT NULL
+ORDER BY 1,2 LIMIT 10;
+```

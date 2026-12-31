@@ -1,6 +1,6 @@
 # Project Status
 
-Last verified: 2026-12-30 (UTC).
+Last verified: 2026-12-31 (UTC).
 
 ## Current phase
 
@@ -19,7 +19,7 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### One-year daily archive, preparation on 2026-12-30 UTC
+### One-year daily archive, verified 2026-12-31 UTC
 
 - The agreed calendar is Dec 30 2025 to Dec 29 2026 inclusive. Reuse
   the final 30 closed dates from the paired publication. A five-name
@@ -30,13 +30,38 @@ them. Existing committed code and historical raw files were retained.
   [manual DAG](dags/annual_history.py) and [audit](src/audit_annual.py).
   The plan covers 47,004 exact variants, five markets and both series in
   2,090 requests before retries. The 24 focused offline checks passed.
-- The seed was frozen from verified revision 1000005. All 22 first-page
-  requests and 22 second-page requests passed. Airflow resumed at ordinal
-  44 and automatically continued after its first 245 saved requests. More
-  than 1,790 batches were committed by 01:01 UTC on Dec 31. The network
-  cutoff stays in place. A complete batch set can start local verification
-  until 18:40 UTC−07, 20 minutes before shutdown. See [annual archive
-  operations](docs/ANNUAL_HISTORY.md). Final audit and billing are pending.
+- Frozen seed 1000005 plus all 335 earlier dates passed. Work started
+  Dec 30 at 21:42:52 UTC. Airflow resumed at ordinal 44 and rescheduled
+  ten times. The last response arrived Dec 31 at 01:35:14 UTC. The final
+  audit committed at 01:44:33 UTC. The annual DAG and four overlapping
+  hourly runs succeeded. All 2,090 planned requests, including 22 for the
+  last four variants, had distinct request and response digests. No 429
+  pause occurred. No extra host time, resize or paid API was needed.
+- Re-read the stored data, checked the seed receipts, recomputed the plan
+  and per-request daily hashes, checked OHLC arithmetic, date boundaries,
+  volumes and item sets. A separate SQL aggregation over the published
+  view found exactly 365 requested dates per series and confirmed all
+  counts. The dashboard role could read the published view, with no UPDATE
+  or direct checkpoint access. The original 30-day live window was intact.
+
+| Market | First date | Primary / native dates reported | OHLC rows | Native rows |
+|---|---|---:|---:|---:|
+| Steam | 2025-12-30 | 365 / 364 | 6,948,024 | 6,429,486 |
+| Skinport | 2026-06-22 | 190 / 190 | 681,299 | 681,499 |
+| BUFF163 | 2026-06-27 | 185 / 185 | 4,694,363 | 4,694,363 |
+| YouPin | 2026-06-27 | 185 / 185 | 4,655,386 | 4,655,386 |
+| CSFloat | 2026-06-30 | 183 / 183 | 5,155,264 | 5,155,264 |
+| **Total** | | | **22,134,336** | **21,615,998** |
+
+- Across the 235,020 item-market pairs per source, 323 primary and zero
+  native series had 365 positive dates. At least 180 positive dates were
+  available for 81,401 primary and 80,718 native series. Gaps within
+  observed market coverage include Aug 26 (BUFF and YouPin), Dec 21
+  (Skinport) and Dec 28 (Steam native). These gaps remain unfilled.
+- Annual tables and indexes used 1,353 MiB. About 79 GiB remained free.
+  All 327 offline tests passed. The post-run billing review found no
+  separate additional charge, but metering was still incomplete. Private
+  billing totals are excluded from Git. See [archive operations](docs/ANNUAL_HISTORY.md).
 
 ### V3 private release, 2026-12-30 UTC
 
