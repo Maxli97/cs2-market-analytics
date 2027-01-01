@@ -142,7 +142,10 @@ External delivery is deferred. No email, Telegram, or paid model calls.
 - [x] Quality, late-publication, Airflow and storage monitoring.
 - [x] Bounded logical archives and isolated restoration checks.
 - [x] Account billing snapshots, per-service amounts and independent schedule estimates.
-- [ ] Verify actual same-host recovery and installed private operations.
+- [x] Verify actual same-host recovery and installed private operations.
+
+The [recovery evidence](../STATUS.md) covers logical database restoration
+and private file checks. Whole-volume resilience remains outside this pilot.
 
 ## Monitoring acceptance targets
 

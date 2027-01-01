@@ -4,6 +4,12 @@ Last verified: 2027-01-01 (UTC).
 
 ## Current phase
 
+Private V4.2 is running on the existing daytime host. The full analytics
+database passed an isolated logical restore on 2027-01-01 UTC. Data quality,
+Airflow and private backup checks ran automatically at 00:25 UTC. The first
+scheduled daily PostgreSQL dump is still pending. Local backup copies do
+not protect against loss of the host volume.
+
 Private V4.1 passed isolated and installed acceptance on 2026-12-31 UTC.
 The private pilot now supports shared favorites, percentage rules, persistent
 in-app alert history and daily review without additional cloud resources.
@@ -26,7 +32,7 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### V4.2 · private operations candidate, 2027-01-01 UTC
+### V4.2 · private operations release, 2027-01-01 UTC
 
 - Added [quality, local recovery and cost controls](docs/V4_2.md) with
   restricted market and workflow reads, manual private billing observations
@@ -38,7 +44,26 @@ them. Existing committed code and historical raw files were retained.
   all 24 expected publication slots were verified. The restricted reports
   correctly differentiated temporarily stale market quotes from missing
   ingestion. The private journal and dated billing observation were copied
-  and restored in isolation. Full database recovery and release are pending.
+  and restored in isolation, including two referenced feed files. The
+  production watchlist had no stored preferences to copy.
+- Recovery started after the 23 UTC batch passed publication. The consistent
+  logical dump took 202.89 seconds and used 1,371,066,615 bytes. Recovery
+  to a temporary PostgreSQL 16 cluster with a separate local socket took
+  1,082.19 seconds. All 20 tables and 26,938,340 rows matched, including
+  23,031,960 hourly facts, 98 ingestion receipts, 1,034,088 annual series
+  slices and 470,040 rolling series. The latest receipt, ledger and annual
+  identities matched. A restored mart was queried. Temporary cluster
+  cleanup and denial of dashboard access to the dump were verified.
+- Release `6ecb91f` added inactive-slot checks and the daily schedule estimate.
+  All 46 targeted host tests passed. The isolated and installed private UI,
+  billing month rollover, guest exclusion, dashboard regression and real
+  loopback WebSocket checks passed. The V4.1 timer also ran at 00:14 UTC
+  during recovery. The first automatic V4.2 check at 00:25 UTC observed
+  all 24 Dec 31 slots with no missing or duplicate receipts, 108,894 eligible
+  asks, all five workflow checks, and a normal wait for the next daily refresh.
+  Free space was 75.5 GiB. The first scheduled database backup is due
+  Jan 1 at 21:28 UTC. No new cloud resources, IAM policy changes, paid
+  billing calls or external messages. Private amounts remain outside Git.
 
 ### V4.1 · private favorites and alert journal release, 2026-12-31 UTC
 
@@ -807,9 +832,10 @@ remain local and must not be uploaded to GitHub.
 ## Operational follow-up
 
 - Review [V1 operations](docs/V1_OPERATIONS.md) before the first live
-  retention decision. No cleanup, expiration or resizing is active.
+  retention decision. No market history cleanup, S3 expiration or resizing is active.
   Confirm available backups and any open corrections, then obtain approval
-  before live removal. Recovery was tested with S3 and synthetic fixtures.
+  before live removal. Recovery checks include S3 replay, synthetic fixtures
+  and the V4.2 local logical restore. Check backup age and rotation before reuse.
 - Continue monitoring hourly coverage and growth. Check actual charges and
   storage before any extension. End-of-trial schedules do not remove storage.
 - Keep Bedrock disabled while it requires account-owner verification.
