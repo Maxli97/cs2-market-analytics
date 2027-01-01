@@ -113,7 +113,26 @@ def _manifest(db):
 def _slot(root, name):
     if name not in ("a", "b"):
         raise ValueError("Invalid local archive slot")
-    return root / "archives" / (name + ".dump")
+    folder = root / "archives"
+    if folder.is_symlink():
+        raise ValueError("Expected a private archive directory")
+    return folder / (name + ".dump")
+
+
+def _check_rotation(target, previous):
+    """Only replace a prior V4.2 generation in the inactive slot."""
+    manifest = target.with_suffix(".json")
+    if target.is_symlink() or manifest.is_symlink():
+        raise ValueError("Unexpected archive link")
+    if not target.exists() and not manifest.exists():
+        return
+    old = _read(manifest)
+    if (not previous or previous.get("slot") not in ("a", "b")
+            or previous["slot"] == target.stem or old.get("slot") != target.stem
+            or not MANDATORY.issubset(old.get("tables", {}))
+            or not target.is_file() or target.stat().st_size != old.get("bytes")
+            or _sha(target) != old.get("sha256")):
+        raise ValueError("Refusing to replace an unrecognized archive")
 
 
 def backup(root, previous):
@@ -121,6 +140,7 @@ def backup(root, previous):
     slot = "b" if previous.get("slot") == "a" else "a"
     path = _slot(root, slot)
     path.parent.mkdir(mode=0o700, exist_ok=True)
+    _check_rotation(path, previous)
     start = monotonic()
     with TemporaryDirectory(dir=path.parent) as tmp:
         target = Path(tmp) / "new.dump"

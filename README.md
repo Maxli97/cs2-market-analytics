@@ -116,6 +116,14 @@ market moves, keeps historical trigger evidence, and summarizes each UTC
 day. Private pilot sessions share one watchlist. The worker checks all
 favorites independently of the market-wide rankings.
 
+### V4.2 — Private operations and costs
+
+Open **运行与费用 / Operations and costs** in the private sidebar. Check
+the last 24 expected market receipts, per-market quote eligibility, paired
+daily coverage, Airflow status and local storage. The [operations guide](docs/V4_2.md)
+explains logical backup rotation, isolated recovery, the same-volume limit
+and the difference between manually observed bills and schedule estimates.
+
 ## Data Source
 
 **Primary Source:** OpenSkin v1 API

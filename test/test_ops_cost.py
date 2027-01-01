@@ -112,6 +112,10 @@ class CostTests(TestCase):
             self.assertTrue(view.warning.called)
             self.assertEqual(view.progress.call_args.args[0], 0.275)
             self.assertEqual(view.dataframe.call_count, 2)
+            schedule = view.dataframe.call_args.args[0]
+            self.assertEqual(len(schedule), 3)
+            self.assertIn("12.0", schedule[0].values())
+            self.assertIn("326.0", schedule[-1].values())
 
     def test_no_snapshot_or_unreadable_snapshot_never_implies_zero_spend(self):
         view = Mock()

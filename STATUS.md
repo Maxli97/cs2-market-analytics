@@ -1,6 +1,6 @@
 # Project Status
 
-Last verified: 2026-12-31 (UTC).
+Last verified: 2027-01-01 (UTC).
 
 ## Current phase
 
@@ -26,13 +26,19 @@ them. Existing committed code and historical raw files were retained.
 
 ## Verified progress
 
-### V4.2 · private operations candidate, 2026-12-31 UTC
+### V4.2 · private operations candidate, 2027-01-01 UTC
 
 - Added [quality, local recovery and cost controls](docs/V4_2.md) with
   restricted market and workflow reads, manual private billing observations
-  and time-bounded estimates. All 437 offline tests passed. Host preflight
+  and time-bounded estimates. All 438 offline tests passed, including
+  inactive archive protection and schedule boundaries. Host preflight
   confirmed PostgreSQL 16, a roughly 8.7 GiB project database, about 77 GiB
-  free and an active scheduler. Live restore and release checks are pending.
+  free and an active scheduler. Isolated inspection passed both before
+  and after the UTC month boundary. All five workflows had succeeded and
+  all 24 expected publication slots were verified. The restricted reports
+  correctly differentiated temporarily stale market quotes from missing
+  ingestion. The private journal and dated billing observation were copied
+  and restored in isolation. Full database recovery and release are pending.
 
 ### V4.1 · private favorites and alert journal release, 2026-12-31 UTC
 

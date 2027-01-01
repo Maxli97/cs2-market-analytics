@@ -265,8 +265,11 @@ def render(st, root, now, lang, t):
         start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         until = (start + timedelta(days=32)).replace(day=1)
         rows = []
-        for label, end in ((t("本月至今", "Month to date"), now), (t("本月计划", "Planned this month"), until)):
-            costs = estimate(start, end)
+        today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        for label, begin, end in ((t("今日计划", "Scheduled today"), today, today + timedelta(days=1)),
+                                  (t("本月至今", "Month to date"), start, now),
+                                  (t("本月计划", "Planned this month"), start, until)):
+            costs = estimate(begin, end)
             if costs:
                 rows.append({t("范围", "Period"): label, t("截至 UTC", "Through UTC"): f"{costs['end']:%Y-%m-%d %H:%M}",
                              t("开机小时", "Host hours"): f"{costs['active']:.1f}",

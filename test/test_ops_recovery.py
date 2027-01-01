@@ -43,6 +43,22 @@ class RecoveryTests(TestCase):
             recovery.drill(self.root, self.receipt)
         self.run.assert_not_called()
         self.process.assert_not_called()
+
+    def test_rotation_rejects_unknown_paths_and_requires_valid_inactive_slot(self):
+        with self.assertRaises(ValueError):
+            recovery._check_rotation(self.path, {})
+        other = recovery._slot(self.root, "b")
+        other.write_bytes(b"unrelated")
+        with self.assertRaises(ValueError):
+            recovery.backup(self.root, self.receipt)
+        self.assertEqual(other.read_bytes(), b"unrelated")
+        old = dict(slot="b", bytes=other.stat().st_size, sha256=recovery._sha(other),
+                   tables={name: 1 for name in recovery.MANDATORY})
+        other.with_suffix(".json").write_text(json.dumps(old))
+        recovery._check_rotation(other, self.receipt)
+        other.write_bytes(b"corrupted")
+        with self.assertRaises(ValueError):
+            recovery._check_rotation(other, self.receipt)
         self.connect.assert_not_called()
 
     def test_size_limits_before_copy_or_local_restore(self):
